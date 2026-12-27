@@ -34,10 +34,4 @@ assert.ok(unnamed[0].checks.some(check => check.label === 'Werkzeugbezeichnung')
 assert.equal(unnamed[1].checks.length, 5);
 assert.equal(review([base, { ...base, toolId: 'invalid', feedMmMin: 0 }]).length, 0);
 assert.equal(review(null).length, 0);
-const app = fs.readFileSync(new URL('../src/App.svelte', import.meta.url), 'utf8');
-const panel = fs.readFileSync(new URL('../src/lib/StepAdvisorPanel.svelte', import.meta.url), 'utf8');
-assert.match(app, /reviewStepProposals\(advisorOperationProposals\)/);
-assert.match(app, /proposalReviews=\{advisorProposalReviews\}/);
-assert.match(panel, /offene Prüfungen/);
-assert.match(panel, /reviewReason\(check\)/);
-console.log('011-F4 proposal review checklist PASS');
+console.log('011-F4 proposal review module contract PASS (legacy module retained, no active UI wiring required)');

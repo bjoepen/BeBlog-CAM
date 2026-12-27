@@ -48,9 +48,4 @@ assert.equal(propose(report, helixMatches, [{ ...helixAdvice[0], method: 'drill'
 assert.equal(propose(report, matches, [{ ...advice[0], method: 'helical-mill' }]).length, 0);
 assert.equal(propose(report, helixMatches, [{ ...helixAdvice[0], toolId: 'other' }]).length, 0);
 
-const app = fs.readFileSync(new URL('../src/App.svelte', import.meta.url), 'utf8');
-const panel = fs.readFileSync(new URL('../src/lib/StepAdvisorPanel.svelte', import.meta.url), 'utf8');
-assert.match(app, /proposeStepOperations\(advisorReport, advisorMatches, advisorCuttingAdvice\)/);
-assert.match(app, /operationProposals=\{advisorOperationProposals\}/);
-assert.match(panel, /Bedingter Operationsvorschlag · nicht übernommen/);
-console.log('011-F3 read-only operation proposals PASS');
+console.log('011-F3 read-only operation proposal module contract PASS (legacy module retained, no active UI wiring required)');

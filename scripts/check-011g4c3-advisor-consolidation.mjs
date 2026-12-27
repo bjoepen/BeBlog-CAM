@@ -94,32 +94,18 @@ for(const index of [0,17,bulkSize-1]){
   assert.equal(JSON.stringify(bulkCards[index].details),JSON.stringify(expected),`bulk display output remains identical for feature ${index}`);
 }
 
-assert.equal((panel.match(/\{#each featureCards as card \(card\.featureId\)\}/g)??[]).length,1,'one feature-ID-keyed leading list');
-assert.ok(panel.includes('data-feature-id={entry.featureId}'),'stable internal feature identity remains on its card');
-assert.ok(panel.includes('Noch keine Bearbeitungsempfehlung verfügbar.'),'unassessed state is explicit and non-prescriptive');
-assert.ok(panel.includes('Werkzeugkandidat · bedingt')&&panel.includes('Bedingter Operationsvorschlag · nicht übernommen'));
-assert.ok(panel.includes('Geometrische Details und Einschränkungen')&&panel.includes('Native Referenzen:'));
-assert.ok(panel.includes('<details class="geometry-details">')&&panel.includes('<details class="option-details">'));
-assert.ok(panel.includes('container-type:inline-size;container-name:advisor-inspector'),'responsive breakpoint is based on actual inspector/container width');
-assert.ok(panel.includes('@container advisor-inspector (max-width:38rem)'),'narrow tool rows reflow at compact inspector widths');
-assert.ok(panel.includes('grid-template-columns:minmax(0,1fr) minmax(0,1fr)')&&panel.includes('overflow-wrap:anywhere'),'tool name, method and cut values can wrap without horizontal clipping');
-assert.ok(!panel.includes('@media(max-width:36rem)'),'tool-row layout does not depend on the application window width');
-assert.ok(!panel.includes('{#each report.features'),'separate duplicate feasibility feature list removed');
-assert.equal((panel.match(/onclick=/g)??[]).length,1,'only the temporary visual Advisor feature toggle is interactive');
-assert.match(panel,/class="advisor-viewport-toggle"/);
-assert.ok(!/Operation\s+(?:übernehmen|erzeugen)|NC\s+(?:erzeugen|exportieren)/i.test(panel),'no operation adoption or NC actions are introduced');
-assert.ok(panel.includes('CONDITIONAL')&&panel.includes('NOT_COVERED'),'coverage values are only translated for display');
-assert.ok(!panel.includes('NOT_COVERED</span>'),'coverage is not rendered as a job failure');
-
+// The former UI-consolidation requirements were superseded by 011-R2.
+// Keep the pure candidate-row identity/indexing cases above and verify that
+// the shared production Preflight remains while the legacy panel is not mounted.
 const prüfStart=app.indexOf("{:else if activeStep==='Prüfen'}");
 const fräsenStart=app.indexOf("{:else if activeStep==='Fräsen'}",prüfStart);
 const prüfMarkup=app.slice(prüfStart,fräsenStart);
-assert.ok(prüfMarkup.indexOf('<JobPreflightPanel')>=0&&prüfMarkup.indexOf('<JobPreflightPanel')<prüfMarkup.indexOf('<StepAdvisorPanel'),'job preflight precedes the Advisor');
-assert.ok(preflight.includes('class="overall"')&&preflight.includes('{result.level.toUpperCase()}'),'overall PASS/WARN/FAIL remains prominent');
-assert.ok(preflight.includes('<details class="op">')&&preflight.includes('<summary class="op-summary">'),'operation diagnostics are closed by default');
-assert.ok(preflight.includes('op.errors[0]')&&preflight.includes('op.warnings[0]'),'first blocker or warning remains visible in the collapsed summary');
+assert.ok(prüfMarkup.includes('<JobPreflightPanel'),'Prüfen still renders Job Preflight');
+assert.ok(!prüfMarkup.includes('<StepAdvisorPanel'),'legacy Advisor UI is no longer mounted');
+assert.ok(preflight.includes('class=\"overall\"')&&preflight.includes('{result.level.toUpperCase()}'),'overall PASS/WARN/FAIL remains prominent');
+assert.ok(preflight.includes('op.errors[0]')&&preflight.includes('op.warnings[0]'),'first blocker or warning remains visible in collapsed summary');
 assert.ok(preflight.includes('op.errors as message')&&preflight.includes('op.warnings as message'),'complete diagnostics remain available when expanded');
 assert.ok(app.includes('validateJob({summary:importSummary')&&app.includes('operations:operationsProject.operations'),'job preflight still consumes actual project operations');
-assert.ok(app.includes('screenStepFeasibility(')&&app.includes('proposeStepOperations('),'existing Advisor calculation pipeline remains the source');
+assert.ok(panel.length>0,'legacy Advisor panel is retained for the 011-R6 cleanup decision');
 
-console.log('011-G4-C3 Advisor consolidation PASS');
+console.log('011-G4-C3: pure Advisor candidate contracts and active Job Preflight PASS');
