@@ -11,6 +11,7 @@
   import type { StepAdvisorFeatureOverviewResult } from './stepAdvisorFeatureOverview';
   import type { StepClassifiedFeature } from './stepFeatureClassification';
   import { buildStepAdvisorFeatureCards } from './stepAdvisorInspector';
+  import type { StepAdvisorViewportSelection } from './stepAdvisorViewportSelection';
 
   export let report: AdvisorReport | null = null;
   export let featureOverview: StepAdvisorFeatureOverviewResult | null = null;
@@ -20,6 +21,8 @@
   export let cuttingAdvice: StepCuttingAdvice[] = [];
   export let operationProposals: StepOperationProposal[] = [];
   export let proposalReviews: ProposalReview[] = [];
+  export let selectedFeatureId: string | null = null;
+  export let onViewportFeatureToggle: (selection: StepAdvisorViewportSelection | null) => void = () => {};
   $: featureCards=buildStepAdvisorFeatureCards(featureOverview,matches,cuttingAdvice,operationProposals,proposalReviews);
 
   const featureLabel=(kind:StepClassifiedFeature['geometryKind'])=>kind==='hole'?'Bohrung':kind==='unclassified-cylinder'?'Nicht klassifizierter Zylinder':kind==='planar-face'?'Planare Fläche':kind==='contour-wire'?'Kontur':kind==='planar-region'?'Planare Region':'Ungeklärte Begrenzung';
@@ -47,7 +50,8 @@
       {#each featureCards as card (card.featureId)}
         {@const entry = card.entry}
         {@const detailData = card.details}
-        <article class="advisor-feature-card" data-feature-id={entry.featureId}>
+        {@const hasViewportReferences = entry.classification.sourceReferences.faceIds.length > 0 || entry.classification.sourceReferences.edgeIds.length > 0}
+        <article class="advisor-feature-card" class:advisor-feature-selected={selectedFeatureId === entry.featureId} data-feature-id={entry.featureId}>
           <header class="advisor-feature-header">
             <div class="advisor-feature-heading">
               <h3>{featureLabel(entry.classification.geometryKind)}</h3>
@@ -58,6 +62,9 @@
             <span class="advisor-assessment" class:assessed={entry.feasibility.status==='assessed'}>
               {entry.feasibility.status==='assessed'?`Advisor · ${coverageLabel(entry.feasibility.assessment.coverage)}`:'Advisor · nicht bewertet'}
             </span>
+            {#if hasViewportReferences}
+              <button type="button" class="advisor-viewport-toggle" aria-pressed={selectedFeatureId === entry.featureId} onclick={() => onViewportFeatureToggle(selectedFeatureId === entry.featureId ? null : { featureId: entry.featureId, faceIds: entry.classification.sourceReferences.faceIds, edgeIds: entry.classification.sourceReferences.edgeIds })}>{selectedFeatureId === entry.featureId ? 'Markierung aufheben' : 'Im Viewport markieren'}</button>
+            {/if}
           </header>
 
           <section class="advisor-options" aria-label="Bearbeitungsmöglichkeiten">
@@ -122,4 +129,5 @@
 
 <style>
   .advisor-inspector{display:grid;gap:.65rem;min-width:0;container-type:inline-size;container-name:advisor-inspector}.advisor-inspector p,.advisor-inspector ul{margin:.3rem 0 0}.advisor-safety,.advisor-summary{font-size:.83rem;line-height:1.4;color:#59635d}.advisor-feature-list{display:grid;gap:.6rem}.advisor-notice,.advisor-option-note{border-left:.22rem solid #9a6a19;border-radius:.3rem;padding:.55rem .7rem;background:#fbf5e8}.advisor-notice p{margin-top:.25rem}.advisor-feature-card{border:1px solid #d5d9d4;border-radius:.55rem;overflow:hidden;background:rgba(255,255,255,.42)}.advisor-feature-header{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:.45rem;padding:.65rem .7rem .4rem}.advisor-feature-heading{display:grid;gap:.16rem;min-width:0}.advisor-feature-heading h3{font-size:.96rem;margin:0}.advisor-measurements{font-size:.86rem;font-weight:600}.advisor-recognition,.advisor-internal-id{font-size:.76rem;color:#606a64}.advisor-internal-id{overflow-wrap:anywhere}.advisor-assessment{font-size:.76rem;font-weight:650;padding:.2rem .4rem;border-radius:.35rem;background:#f0eee7}.advisor-assessment.assessed{background:#e9f0eb}.advisor-options{display:grid;gap:.4rem;padding:.2rem .7rem .65rem}.advisor-options h4{margin:.15rem 0 0;font-size:.82rem}.advisor-empty,.option-note{font-size:.82rem;color:#636b66}.advisor-option{display:grid;gap:.35rem;min-width:0;border:1px solid #e0e2de;border-radius:.4rem;padding:.5rem;background:#fafaf8}.advisor-option-main{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(4.5rem,.8fr) auto auto;gap:.35rem .6rem;align-items:baseline;font-size:.78rem;min-width:0}.advisor-option-main>*{min-width:0;overflow-wrap:anywhere}.advisor-option-main strong{overflow-wrap:anywhere}.advisor-option-status{display:flex;flex-wrap:wrap;gap:.3rem .5rem;align-items:baseline;font-size:.73rem}.candidate-status{font-weight:650}.proposal-status{color:#76591f}.review-status{font-weight:600}.option-warning,.key-blocker{color:#8d3029}.key-blocker{flex-basis:100%;font-size:.74rem}.option-details,.geometry-details,.diagnostic-details{font-size:.78rem}.option-details summary,.geometry-details summary,.diagnostic-details summary{cursor:pointer;padding:.2rem 0;color:#56615b}.option-details section{margin-top:.3rem}.geometry-details{border-top:1px solid #e4e5e1;padding:.45rem .7rem .6rem}.geometry-detail-content{display:grid;gap:.35rem;padding-top:.35rem}.geometry-detail-content p,.geometry-detail-content ul{margin:.2rem 0 0}.diagnostic-details{padding:.3rem .7rem}.diagnostic-details ul{padding-left:1.2rem}.advisor-option-note{margin:0!important;font-size:.78rem}.advisor-option ul,.geometry-details ul{padding-left:1.2rem}.advisor-feature-card section{margin:.25rem 0}.advisor-feature-card section>ul{margin-top:.15rem}@container advisor-inspector (max-width:38rem){.advisor-option-main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.advisor-option-main strong{grid-column:1/-1}}
+  .advisor-feature-card.advisor-feature-selected{border-color:#9b4d83;box-shadow:0 0 0 2px rgba(155,77,131,.2)}.advisor-viewport-toggle{border:1px solid #9b4d83;border-radius:.35rem;background:#fff;color:#73345f;padding:.3rem .5rem;font:inherit;font-size:.75rem;font-weight:650;cursor:pointer}.advisor-viewport-toggle[aria-pressed="true"]{background:#73345f;color:#fff}
 </style>

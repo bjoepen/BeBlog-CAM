@@ -105,7 +105,9 @@ assert.ok(panel.includes('@container advisor-inspector (max-width:38rem)'),'narr
 assert.ok(panel.includes('grid-template-columns:minmax(0,1fr) minmax(0,1fr)')&&panel.includes('overflow-wrap:anywhere'),'tool name, method and cut values can wrap without horizontal clipping');
 assert.ok(!panel.includes('@media(max-width:36rem)'),'tool-row layout does not depend on the application window width');
 assert.ok(!panel.includes('{#each report.features'),'separate duplicate feasibility feature list removed');
-assert.ok(!/onclick=|Operation\s+(?:übernehmen|erzeugen)|NC\s+(?:erzeugen|exportieren)/i.test(panel),'no selection, operation adoption or NC actions are introduced');
+assert.equal((panel.match(/onclick=/g)??[]).length,1,'only the temporary visual Advisor feature toggle is interactive');
+assert.match(panel,/class="advisor-viewport-toggle"/);
+assert.ok(!/Operation\s+(?:übernehmen|erzeugen)|NC\s+(?:erzeugen|exportieren)/i.test(panel),'no operation adoption or NC actions are introduced');
 assert.ok(panel.includes('CONDITIONAL')&&panel.includes('NOT_COVERED'),'coverage values are only translated for display');
 assert.ok(!panel.includes('NOT_COVERED</span>'),'coverage is not rendered as a job failure');
 
