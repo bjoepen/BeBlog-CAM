@@ -14,7 +14,7 @@ assert.match(panel, /row\.spindleRpm===null/);
 assert.match(panel, /row\.feedMmMin===null/);
 assert.match(panel, /Bohren.*Helixfräsen/s);
 assert.match(panel, /nicht verfügbar/i);
-assert.match(panel, /check\.reason/);
+assert.match(panel, /reviewReason\(check\)/);
 assert.match(panel, /Allgemeine Advisor-Hinweise/);
 assert.match(panel, /Geometrische Details und Einschränkungen/);
 assert.match(panel, /Noch keine Bearbeitungsempfehlung verfügbar/);

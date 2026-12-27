@@ -97,7 +97,7 @@ for(const index of [0,17,bulkSize-1]){
 assert.equal((panel.match(/\{#each featureCards as card \(card\.featureId\)\}/g)??[]).length,1,'one feature-ID-keyed leading list');
 assert.ok(panel.includes('data-feature-id={entry.featureId}'),'stable internal feature identity remains on its card');
 assert.ok(panel.includes('Noch keine Bearbeitungsempfehlung verfügbar.'),'unassessed state is explicit and non-prescriptive');
-assert.ok(panel.includes('Werkzeugkandidat · bedingt')&&panel.includes('Operationsvorschlag · bedingt, nicht übernommen'));
+assert.ok(panel.includes('Werkzeugkandidat · bedingt')&&panel.includes('Bedingter Operationsvorschlag · nicht übernommen'));
 assert.ok(panel.includes('Geometrische Details und Einschränkungen')&&panel.includes('Native Referenzen:'));
 assert.ok(panel.includes('<details class="geometry-details">')&&panel.includes('<details class="option-details">'));
 assert.ok(panel.includes('container-type:inline-size;container-name:advisor-inspector'),'responsive breakpoint is based on actual inspector/container width');
