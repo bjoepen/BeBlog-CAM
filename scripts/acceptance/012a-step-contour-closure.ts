@@ -19,13 +19,14 @@ const xy=[[0,0],[40,0],[40,30],[0,30]] as const;
 const faces=xy.map((_,i)=>({faceId:i,kind:'plane' as const,orientation:'forward' as const,origin:[...xy[i],0] as [number,number,number],normal:([ [0,-1,0],[1,0,0],[0,1,0],[-1,0,0] ] as [number,number,number][])[i]}));
 const edges=xy.map((point,i)=>({edgeId:i,kind:'line' as const,orientation:'forward' as const,start:[...point,0] as [number,number,number],end:[...xy[(i+1)%4],0] as [number,number,number],closed:false,degenerated:false}));
 const wires=xy.map((_,i)=>({wireId:i,faceId:i,orientation:'forward' as const,closed:false,edgeIds:[i]}));
-const summary:ImportSummary={
+type NativeTestBrep=NonNullable<ImportSummary['brep']>&{manufacturingFaces:typeof faces;manufacturingEdges:typeof edges;manufacturingWires:typeof wires};
+const summary={
   kind:'step',fileName:'012a-synthetic-rectangle.step',backend:'native-test',status:'ready',entities:{},
   brep:{backend:'native-test',nativeBrep:true,faces:4,edges:4,vertices:8,solids:1,
     surfaceTypes:[],cylinderRadiiMm:[],displayTriangles:0,
     displayVertices:[0,0,-10,40,0,-10,40,30,-10,0,30,-10,0,0,0,40,0,0,40,30,0,0,30,0],note:'',
-    manufacturingFaces:faces,manufacturingEdges:edges,manufacturingWires:wires} as ImportSummary['brep']
-};
+    manufacturingFaces:faces,manufacturingEdges:edges,manufacturingWires:wires} as NativeTestBrep
+} as ImportSummary & {brep:NativeTestBrep};
 const setup={summary,stock:{width:40,height:30,thickness:10,offsetX:0,offsetY:0,offsetZ:0},stockMode:'manual' as const,placement:defaultPartPlacement,orientation:defaultPartOrientation,wcs:defaultWcs};
 const operation={...defaultContourOperation,stepWireId:null,stepContourFaceIds:[0,1,2,3],excludedSegmentIds:[],topology:'closed' as const};
 const ring=buildStepContourOperationState({...setup,operation});
@@ -38,7 +39,7 @@ if(incomplete.ok||incomplete.toolpath!==null)throw Error('partial side-face chai
 console.log('012-A canonical STEP contour operation target selection: PASS');
 
 // 011-S1 regression: the STEP profile can sit below an unmachined stock top.
-const recessedSummary: ImportSummary = {
+const recessedSummary = {
   ...summary,
   brep: {
     ...summary.brep!,
@@ -49,7 +50,7 @@ const recessedSummary: ImportSummary = {
     })),
     manufacturingFaces: summary.brep!.manufacturingFaces!.map(face => ({ ...face, origin: [face.origin[0], face.origin[1], -2] as [number,number,number] }))
   }
-};
+} as ImportSummary & {brep:NativeTestBrep};
 const recessedSetup = {...setup, summary: recessedSummary, stock: {...setup.stock, thickness: 12}};
 const firstClosed = buildStepContourOperationState({...recessedSetup, operation});
 if(!firstClosed.ok || !firstClosed.toolpath)throw Error('011-S1 first closed contour failed: '+firstClosed.errors.join('; '));
