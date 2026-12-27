@@ -193,4 +193,47 @@ mod tests {
         assert_eq!(summary.display_face_ids.len(), summary.display_triangles);
         assert!(!summary.display_edges.is_empty());
     }
+
+    #[test]
+    fn preserves_native_edge_slots_and_face_ids_across_missing_display_geometry() {
+        let fixture = env::var("BEBLOG_OCCT_REFERENCE_STEP")
+            .expect("BEBLOG_OCCT_REFERENCE_STEP must point to the native reference fixture");
+        let summary = Occt8Backend.inspect_step(Path::new(&fixture))
+            .expect("native OCCT reference fixture must import successfully");
+        assert_eq!(summary.display_edges.len(), summary.edges,
+            "native display edge slots must preserve the edge_map index");
+        assert_eq!(summary.manufacturing_edges.len(), summary.edges);
+        assert_eq!(summary.manufacturing_faces.len(), summary.faces);
+
+        for (edge_id, edge) in summary.manufacturing_edges.iter().enumerate() {
+            let points = &summary.display_edges[edge_id];
+            if edge.degenerated {
+                assert!(points.is_empty(), "degenerated edge {edge_id} must retain an empty display slot");
+            }
+            if !points.is_empty() {
+                assert!(points.len() >= 6 && points.len() % 3 == 0,
+                    "display edge {edge_id} must contain complete 3D points");
+                for axis in 0..3 {
+                    assert!((points[axis] - edge.start[axis]).abs() <= 1e-8,
+                        "display edge {edge_id} start must match its manufacturing reference");
+                    assert!((points[points.len() - 3 + axis] - edge.end[axis]).abs() <= 1e-8,
+                        "display edge {edge_id} end must match its manufacturing reference");
+                }
+            }
+        }
+        let first_degenerated = summary.manufacturing_edges.iter().position(|edge| edge.degenerated)
+            .expect("fixture must contain a native degenerated edge");
+        assert!(summary.display_edges[first_degenerated].is_empty());
+        assert!(summary.display_edges.iter().skip(first_degenerated + 1).filter(|points| !points.is_empty()).count() >= 2,
+            "at least two later drawable edges must keep their original native slots");
+
+        assert_eq!(summary.display_face_ids.len(), summary.display_triangles);
+        let triangle_faces: std::collections::BTreeSet<_> = summary.display_face_ids.iter().copied().collect();
+        assert!(triangle_faces.iter().all(|face_id| *face_id < summary.faces));
+        let unmeshed_face = (0..summary.faces).find(|face_id| !triangle_faces.contains(face_id))
+            .expect("fixture must contain a native face with no display triangles");
+        assert!(triangle_faces.iter().any(|face_id| *face_id < unmeshed_face));
+        assert!(triangle_faces.iter().any(|face_id| *face_id > unmeshed_face),
+            "triangles after the unmeshed face must retain their native face IDs");
+    }
 }
