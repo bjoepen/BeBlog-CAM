@@ -110,7 +110,7 @@ impl BrepBackend for Occt8Backend {
 #[cfg(all(test, feature = "occt-native"))]
 mod tests {
     use super::{BrepBackend, ManufacturingEdgeSummary, Occt8Backend};
-    use std::{env, path::Path};
+    use std::{env, path::{Path, PathBuf}};
     #[test]
     fn preserves_a24_native_contract_json_fields() {
         let json = r#"{
@@ -196,9 +196,10 @@ mod tests {
 
     #[test]
     fn preserves_native_edge_slots_and_face_ids_across_missing_display_geometry() {
-        let fixture = env::var("BEBLOG_OCCT_REFERENCE_STEP")
-            .expect("BEBLOG_OCCT_REFERENCE_STEP must point to the native reference fixture");
-        let summary = Occt8Backend.inspect_step(Path::new(&fixture))
+        let fixture = env::var_os("BEBLOG_OCCT_REFERENCE_STEP")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/011g4d1-native-reference.step"));
+        let summary = Occt8Backend.inspect_step(&fixture)
             .expect("native OCCT reference fixture must import successfully");
         assert_eq!(summary.display_edges.len(), summary.edges,
             "native display edge slots must preserve the edge_map index");
