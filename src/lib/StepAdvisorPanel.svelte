@@ -1,4 +1,8 @@
 <script lang="ts">
+  import {
+    assessmentReason, candidateNotice, geometryMessage, overviewError,
+    proposalCaution, reportNote, reviewLabel, reviewReason
+  } from './stepAdvisorMessages';
   import type { AdvisorReport } from './advisorStepFeasibility';
   import type { StepToolMatch } from './stepToolMatching';
   import type { StepCuttingAdvice } from './stepCuttingAdvice';
@@ -21,20 +25,20 @@
   const featureLabel=(kind:StepClassifiedFeature['geometryKind'])=>kind==='hole'?'Bohrung':kind==='unclassified-cylinder'?'Nicht klassifizierter Zylinder':kind==='planar-face'?'Planare Fläche':kind==='contour-wire'?'Kontur':kind==='planar-region'?'Planare Region':'Ungeklärte Begrenzung';
   const recognitionLabel=(status:StepClassifiedFeature['recognitionStatus'])=>status==='recognized'?'Geometrisch erkannt':status==='candidate'?'Geometrischer Kandidat':status==='unsupported'?'Nicht unterstützt':'Ungeklärt';
   const confidenceLabel=(confidence:StepClassifiedFeature['confidence'])=>confidence==='verified-conservative-recognition'?'Konservativ verifiziert':confidence==='verified-native-geometry'?'Native Geometrie verifiziert':confidence==='verified-reconstructed-geometry'?'Rekonstruktion verifiziert':'Unvollständige Geometrieevidenz';
-  const boundaryReasonLabel=(resolution:string)=>resolution==='unsupported-curve'?'Nicht unterstützte Kurve':resolution==='reconstruction-failed'?'Rekonstruktion fehlgeschlagen':resolution==='geometric-closure-mismatch'?'Geometrische Schließung stimmt nicht':'Ebene stimmt nicht mit Begrenzung überein';
+  const boundaryReasonLabel=(resolution:string)=>resolution==='unsupported-curve'?'Nicht unterstützte Kurve':resolution==='reconstruction-failed'?'Rekonstruktion fehlgeschlagen':resolution==='geometric-closure-mismatch'?'Geometrische Schließung stimmt nicht':resolution==='plane-inconsistent'?'Ebene stimmt nicht mit Begrenzung überein':`Unbekannter Grund (${resolution})`;
   const measurementLabel=(feature:StepClassifiedFeature)=>feature.geometryKind==='hole'?`Ø ${feature.geometry.diameterMm.toFixed(2)} mm · Tiefe ${feature.geometry.depthMm.toFixed(2)} mm`:feature.geometryKind==='unclassified-cylinder'?`Radius ${feature.geometry.radiusMm.toFixed(2)} mm`:feature.geometryKind==='planar-face'?`${feature.geometry.wireCount} Begrenzungen · Normale [${feature.geometry.normal.map(value=>value.toFixed(3)).join(', ')}]`:feature.geometryKind==='contour-wire'?`${feature.geometry.topology==='closed'?'geschlossen':'offen'} · Z ${feature.geometry.zMm.toFixed(2)} mm · ${feature.geometry.areaMm2.toFixed(2)} mm²`:feature.geometryKind==='planar-region'?`${feature.geometry.areaMm2.toFixed(2)} mm² · ${feature.geometry.islandCount} Inseln`:`${boundaryReasonLabel(feature.geometry.resolution)} · nativ ${feature.geometry.nativeClosed?'geschlossen':'offen'}`;
-  const referencesLabel=(feature:StepClassifiedFeature)=>`Flächen ${feature.sourceReferences.faceIds.join(', ')||'–'} · Wires ${feature.sourceReferences.wireIds.join(', ')||'–'} · Kanten ${feature.sourceReferences.edgeIds.join(', ')||'–'}`;
+  const referencesLabel=(feature:StepClassifiedFeature)=>`Flächen ${feature.sourceReferences.faceIds.join(', ')||'–'} · Kantenzüge ${feature.sourceReferences.wireIds.join(', ')||'–'} · Kanten ${feature.sourceReferences.edgeIds.join(', ')||'–'}`;
   const coverageLabel=(coverage:string)=>coverage==='DIRECT'?'Direkte Abdeckung':coverage==='ALTERNATIVE'?'Alternative Abdeckung':coverage==='CONDITIONAL'?'Bedingte Abdeckung':coverage==='NOT_COVERED'?'Nicht abgedeckt':'Unbekannt';
   const methodLabel=(method:'drill'|'helical-mill')=>method==='drill'?'Bohren':'Helixfräsen';
 </script>
 
-<section class="placement-section advisor-inspector" aria-label="STEP CAM Advisor Vorprüfung">
+<section class="placement-section advisor-inspector" aria-label="STEP Advisor Vorprüfung">
   <p class="placement-title">Bearbeitungsmöglichkeiten · STEP</p>
   <p class="advisor-safety">Nur lesende Vorprüfung. Werkzeugkandidaten und bedingte Vorschläge erzeugen oder ändern keine CAM-Operation und geben keine Fertigung frei. Die Produktionsfreigabe richtet sich ausschließlich nach dem tatsächlichen Job-Preflight.</p>
   {#if reason}
     <div class="advisor-notice advisor-notice-warning" role="status"><strong>Advisor nicht verfügbar</strong><p>{reason}</p></div>
   {:else if !featureOverview || !featureOverview.ok}
-    <div class="advisor-notice advisor-notice-warning" role="status"><strong>Merkmalsübersicht nicht verfügbar</strong><ul>{#each featureOverview?.errors ?? ['Keine aktuelle STEP-Klassifikation vorhanden.'] as message}<li>{message}</li>{/each}</ul></div>
+    <div class="advisor-notice advisor-notice-warning" role="status"><strong>Merkmalsübersicht nicht verfügbar</strong><ul>{#each featureOverview?.errors ?? ['Keine aktuelle STEP-Klassifikation vorhanden.'] as message}<li>{overviewError(message)}</li>{/each}</ul></div>
   {:else}
     <p class="advisor-summary">{featureOverview.overview.features.length} geometrische Merkmale · {report?.status==='screened'?'Advisor-Vorprüfung durchgeführt':'Advisor-Bewertung nicht verfügbar'}</p>
     {#if !toolCount}<div class="advisor-notice advisor-notice-warning"><strong>Werkzeuge nicht verfügbar</strong><p>Keine vollständig validierten Bibliotheksdatensätze. Es werden keine geeigneten Werkzeuge angenommen.</p></div>{/if}
@@ -76,18 +80,18 @@
                     <div class="advisor-option-status">
                       <span class="candidate-status">{match.status==='conditional'?'Werkzeugkandidat · bedingt':'Kein Werkzeugkandidat'}</span>
                       {#if row.proposalAmbiguous}<span class="option-warning">Vorschlagszuordnung mehrdeutig</span>
-                      {:else if row.proposal}<span class="proposal-status">Operationsvorschlag · bedingt, nicht übernommen</span>
+                      {:else if row.proposal}<span class="proposal-status">Bedingter Operationsvorschlag · nicht übernommen</span>
                       {:else}<span class="option-note">Kein vollständiger Operationsvorschlag</span>{/if}
                       {#if row.review}<span class="review-status">{row.review.checks.length} offene Prüfungen</span>
                       {:else if row.proposal}<span class="review-status">Prüfstatus nicht eindeutig zugeordnet</span>{/if}
-                      {#if row.proposal&&row.review?.checks.length}<span class="key-blocker">{row.review.checks[0].label}: {row.review.checks[0].reason}</span>{/if}
+                      {#if row.proposal&&row.review?.checks.length}<span class="key-blocker">{reviewLabel(row.review.checks[0])}: {reviewReason(row.review.checks[0])}</span>{/if}
                     </div>
                     {#if row.candidateReasons.length||row.adviceNotes.length||row.proposalCautions.length||row.review?.checks.length}
                       <details class="option-details"><summary>Hinweise und offene Prüfungen</summary>
-                        {#if row.candidateReasons.length}<section><strong>Kandidatenhinweise</strong><ul>{#each row.candidateReasons as message}<li>{message}</li>{/each}</ul></section>{/if}
-                        {#if row.adviceNotes.length}<section><strong>Schnittdatenhinweise</strong><ul>{#each row.adviceNotes as message}<li>{message}</li>{/each}</ul></section>{/if}
-                        {#if row.proposalCautions.length}<section><strong>Zusätzliche Vorschlagseinschränkungen</strong><ul>{#each row.proposalCautions as message}<li>{message}</li>{/each}</ul></section>{/if}
-                        {#if row.review?.checks.length}<section><strong>Offene Prüfungen</strong><ul>{#each row.review.checks as check}<li><strong>{check.label}:</strong> {check.reason}</li>{/each}</ul></section>{/if}
+                        {#if row.candidateReasons.length}<section><strong>Kandidatenhinweise</strong><ul>{#each row.candidateReasons as message}<li>{candidateNotice(message)}</li>{/each}</ul></section>{/if}
+                        {#if row.adviceNotes.length}<section><strong>Schnittdatenhinweise</strong><ul>{#each row.adviceNotes as message}<li>{candidateNotice(message)}</li>{/each}</ul></section>{/if}
+                        {#if row.proposalCautions.length}<section><strong>Zusätzliche Vorschlagseinschränkungen</strong><ul>{#each row.proposalCautions as message}<li>{proposalCaution(message)}</li>{/each}</ul></section>{/if}
+                        {#if row.review?.checks.length}<section><strong>Offene Prüfungen</strong><ul>{#each row.review.checks as check}<li><strong>{reviewLabel(check)}:</strong> {reviewReason(check)}</li>{/each}</ul></section>{/if}
                       </details>
                     {/if}
                   </article>
@@ -95,7 +99,7 @@
                 {#each match.reasons as message}<p class="advisor-option-note">{message}</p>{/each}
               {/each}
             {/if}
-            {#if detailData?.unresolvedAdvice.length}<details class="diagnostic-details"><summary>Nicht eindeutig zuordenbare Schnittdaten · {detailData.unresolvedAdvice.length}</summary><ul>{#each detailData.unresolvedAdvice as advice}<li>{advice.toolName} ({advice.toolId}) · {methodLabel(advice.method)}: {advice.notes.join(' ')}</li>{/each}</ul></details>{/if}
+            {#if detailData?.unresolvedAdvice.length}<details class="diagnostic-details"><summary>Nicht eindeutig zuordenbare Schnittdaten · {detailData.unresolvedAdvice.length}</summary><ul>{#each detailData.unresolvedAdvice as advice}<li>{advice.toolName} ({advice.toolId}) · {methodLabel(advice.method)}: {advice.notes.map(candidateNotice).join(' ')}</li>{/each}</ul></details>{/if}
             {#if detailData?.unmatchedProposals.length}<details class="diagnostic-details"><summary>Nicht zuordenbare Operationsvorschläge · {detailData.unmatchedProposals.length}</summary><ul>{#each detailData.unmatchedProposals as proposal}<li>{proposal.toolName} ({proposal.toolId}) · {methodLabel(proposal.method)} · keine eindeutige Kandidatenzuordnung.</li>{/each}</ul></details>{/if}
           </section>
 
@@ -103,16 +107,16 @@
             <summary>Geometrische Details und Einschränkungen</summary>
             <div class="geometry-detail-content">
               <p><strong>Native Referenzen:</strong> {referencesLabel(entry.classification)}</p>
-              <section><strong>Geometrische Evidenz</strong><ul>{#each entry.classification.evidence as evidence}<li>{evidence.statement}</li>{/each}</ul></section>
-              <section><strong>Mögliche Interpretationen · nicht bewiesen</strong>{#if entry.classification.manufacturingInterpretations.length}<ul>{#each entry.classification.manufacturingInterpretations as interpretation}<li>{interpretation.explanation}</li>{/each}</ul>{:else}<p>Keine positive Fertigungsinterpretation.</p>{/if}</section>
-              <section><strong>Unbekannt und eingeschränkt</strong><ul>{#each entry.classification.unknowns as unknown}<li>{unknown.statement}</li>{/each}{#each entry.classification.limitations as limitation}<li>{limitation}</li>{/each}</ul></section>
-              {#if entry.feasibility.status==='assessed'}<section><strong>Advisor-Begründung</strong><ul>{#each entry.feasibility.assessment.reasons as message}<li>{message}</li>{/each}</ul></section>{:else}<p><strong>Bewertung nicht verfügbar:</strong> {entry.feasibility.reason}</p>{/if}
+              <section><strong>Geometrische Evidenz</strong><ul>{#each entry.classification.evidence as evidence}<li>{geometryMessage(entry.classification, 'evidence', evidence)}</li>{/each}</ul></section>
+              <section><strong>Mögliche Interpretationen · nicht bewiesen</strong>{#if entry.classification.manufacturingInterpretations.length}<ul>{#each entry.classification.manufacturingInterpretations as interpretation}<li>{geometryMessage(entry.classification, 'interpretation', interpretation)}</li>{/each}</ul>{:else}<p>Keine positive Fertigungsinterpretation.</p>{/if}</section>
+              <section><strong>Unbekannt und eingeschränkt</strong><ul>{#each entry.classification.unknowns as unknown}<li>{geometryMessage(entry.classification, 'unknown', unknown)}</li>{/each}{#each entry.classification.limitations as limitation}<li>{geometryMessage(entry.classification, 'limitation', limitation)}</li>{/each}</ul></section>
+              {#if entry.feasibility.status==='assessed'}<section><strong>Advisor-Begründung</strong><ul>{#each entry.feasibility.assessment.reasons as message}<li>{message}</li>{/each}</ul></section>{:else}<p><strong>Bewertung nicht verfügbar:</strong> {assessmentReason(entry.feasibility.reason)}</p>{/if}
             </div>
           </details>
         </article>
       {/each}
     </div>
-    {#if report?.notes.length}<details class="diagnostic-details"><summary>Allgemeine Advisor-Hinweise · {report.notes.length}</summary><ul>{#each report.notes as note}<li>{note}</li>{/each}</ul></details>{/if}
+    {#if report?.notes.length}<details class="diagnostic-details"><summary>Allgemeine Advisor-Hinweise · {report.notes.length}</summary><ul>{#each report.notes as note}<li>{reportNote(note)}</li>{/each}</ul></details>{/if}
   {/if}
 </section>
 
