@@ -150,8 +150,11 @@ const app = fs.readFileSync(new URL('../src/App.svelte', import.meta.url), 'utf8
 const geometry = fs.readFileSync(new URL('../src/lib/GeometryView.svelte', import.meta.url), 'utf8');
 const preflight = fs.readFileSync(new URL('../src/lib/jobPreflight.ts', import.meta.url), 'utf8');
 const gcode = fs.readFileSync(new URL('../src/lib/jobGcode.ts', import.meta.url), 'utf8');
-assert.doesNotMatch(app, /operationAdvisory|evaluateOperationAdvisory/);
+const advisorUi = fs.readFileSync(new URL('../src/lib/OperationAdvisor.svelte', import.meta.url), 'utf8');
+assert.match(app, /\{#if operation\.kind==='pocket'\}\{#key operation\.id\}<OperationAdvisor/);
+assert.doesNotMatch(app, /evaluateOperationAdvisory/);
+assert.match(advisorUi, /evaluateOperationAdvisory/);
 assert.doesNotMatch(geometry, /operationAdvisory|evaluateOperationAdvisory/);
 assert.doesNotMatch(preflight, /operationAdvisory|evaluateOperationAdvisory/);
 assert.doesNotMatch(gcode, /operationAdvisory|evaluateOperationAdvisory/);
-console.log('PASS 011-R3: advisory remains isolated from App, Viewport, Job Preflight and G-code');
+console.log('PASS 011-R3: UI delegates advice to the contract; Viewport, Job Preflight and G-code remain independent');

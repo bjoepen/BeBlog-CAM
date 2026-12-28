@@ -34,6 +34,7 @@
   export let onTargetOperationChange:((id:string)=>void)|undefined=undefined;
   export let onApplyToOperation:((transfer:ToolOperationTransfer)=>void)|undefined=undefined;
   export let onEngagementTransfer:((request:{operationId:string;operationSnapshot:string;material:EngagementMaterial;machineRigidity:'light'|'medium'|'rigid';applyAxial:boolean;applyRadial:boolean})=>void)|undefined=undefined;
+  export let machineRigidity:'light'|'medium'|'rigid'='light';
 
   let activeTab:ToolTab='data';
   let tool:MillingTool=createMillingTool('end-mill','tool-draft');
@@ -45,7 +46,6 @@
   let importInput:HTMLInputElement;
   let transferMessage='';
   let appliedMaterial:MaterialKind|null=null;
-  let machineRigidity:'light'|'medium'|'rigid'='light';
   let applyAxial=false, applyRadial=false;
   let reviewedContext:string|null=null;
   let lastSeenContext:string|null=null;

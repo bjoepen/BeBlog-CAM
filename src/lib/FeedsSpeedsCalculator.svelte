@@ -4,6 +4,8 @@
   import type { CamOperation } from './types';
   import type { MaterialKind } from './materialContext';
 
+  type MachineRigidity = 'light'|'medium'|'rigid';
+
   type ToolOperationChoice={id:string;label:string;name:string;summary:string};
   type ToolOperationTransfer={operationId:string;toolId:string;toolName:string;toolKind:MillingToolKind;diameterMm:number;feedMmMin:number;spindleRpm:number;cuttingLengthMm:number;stickoutMm:number;shaftDiameterMm:number;holderDiameterMm:number};
 
@@ -22,6 +24,7 @@
   export let onOperationSelect:((id:string)=>void)|undefined=undefined;
   export let onTransfer:((transfer:ToolOperationTransfer)=>void)|undefined=undefined;
   export let onEngagementTransfer:((request:{operationId:string;operationSnapshot:string;material:MaterialKind;machineRigidity:'light'|'medium'|'rigid';applyAxial:boolean;applyRadial:boolean})=>void)|undefined=undefined;
+  export let machineRigidity:MachineRigidity='light';
 
   // The approved App UI currently supplies the assigned-tool fields separately.
   // Keep accepting them here while the calculator core owns the actual tool editor/library state.
@@ -35,6 +38,7 @@
   targetOperation={operation}
   onTargetOperationChange={onOperationSelect}
   onApplyToOperation={onTransfer}
+  bind:machineRigidity
   {onEngagementTransfer}
 />
 
