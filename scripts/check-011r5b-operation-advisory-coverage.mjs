@@ -57,6 +57,7 @@ try {
   });
   const hintsFor = (operation, parameters) => evaluateOperationAdvisory(contextFor(operation, parameters));
   const parameterHints = (hints, parameter) => hints.filter(hint => hint.parameter === parameter);
+  const renderHint = hint => render(OperationAdvisor, { props: { hint, toolDiameterMm: 100 } }).body;
 
   for (const [operation, id] of supportedAxial) {
     const recommendation = recommendationFor(operation);
@@ -91,6 +92,21 @@ try {
     assert.equal(parameterHints(evalAt(Number.NaN), 'stepoverPercent').length, 0, `${operation}: invalid lateral value fails closed`);
   }
   console.log('PASS 011-R5b: pocket and facing lateral ranges use the exact decimal-product boundary check');
+
+  const facingRecommendation = recommendationFor('facing');
+  const facingPercentForMm = mm => mm * 100 / tool.diameterMm;
+  const facingLateralAt = stepoverPercent => evaluateOperationAdvisory(contextFor('facing', { stepoverPercent }))
+    .find(hint => hint.id === 'facing-lateral-lane-spacing-outside-range');
+  const facingAbove = facingLateralAt(facingPercentForMm(facingRecommendation.radial.maxMm) + 0.001);
+  const facingBelow = facingLateralAt(facingPercentForMm(facingRecommendation.radial.minMm) - 0.001);
+  assert.equal(facingAbove?.deviation, 'above', 'Facing over-range spacing produces a directed hint');
+  assert.equal(facingBelow?.deviation, 'below', 'Facing under-range spacing produces a directed hint');
+  assert.equal(facingLateralAt(facingPercentForMm((facingRecommendation.radial.minMm + facingRecommendation.radial.maxMm) / 2)), undefined, 'Facing in-range spacing produces no hint');
+  assert.equal(evaluateOperationAdvisory({ ...contextFor('facing', { stepoverPercent: 90 }), tool: { ...tool, kind: 'face-mill' } }).some(hint => hint.parameter === 'stepoverPercent'), false, 'Facing with unsupported face mill produces no lateral hint');
+  assert.match(renderHint(facingAbove), /Geringeren Bahnabstand prüfen\./);
+  assert.match(renderHint(facingAbove), /Orientierungsbereich: .* %/);
+  assert.match(renderHint(facingBelow), /Bahnabstand liegt unter dem Orientierungsbereich\./);
+  console.log('PASS 011-R5b: Facing spacing over/under/in-range behavior and percent-rendered messages');
 
   const boundaryTool = { kind: 'end-mill', diameterMm: 3, cuttingLengthMm: 10 };
   const boundaryRecommendation = recommendCuttingEngagement({ material, machineRigidity, operation: 'pocket', toolKind: boundaryTool.kind, diameterMm: 3, cuttingLengthMm: 10 });
@@ -186,7 +202,6 @@ try {
   }
   console.log('PASS 011-R5b: active-operation transfer uses the same kernel and transferred in-range values remain unflagged');
 
-  const renderHint = hint => render(OperationAdvisor, { props: { hint, toolDiameterMm: 100 } }).body;
   const renderHints = hints => hints.map(renderHint).join('');
   const renderedExpectations = [
     ['pocket-axial-stepdown-outside-range', 'Zustellung je Z-Pass', 'Richtbereich:'],
@@ -236,7 +251,18 @@ try {
   assert.equal(appOperationAdvisory, 1, 'App evaluates one advisory list from the active operation');
   assert.match(app, /operationKind: operation\.kind/);
   assert.match(app, /\{#if axialOperationAdvisory\}<OperationAdvisor hint=\{axialOperationAdvisory\}/);
-  assert.match(app, /\{#if radialOperationAdvisory\}<OperationAdvisor hint=\{radialOperationAdvisory\}/);
+  const facingInputIndex = app.indexOf('oninput={updateFacingStepover}');
+  const facingBranchStart = app.lastIndexOf("{#if operation.kind==='facing'}", facingInputIndex);
+  const facingBranchEnd = app.indexOf("{:else if operation.kind==='trochoidal-contour-roughing'}", facingInputIndex);
+  assert.ok(facingInputIndex >= 0 && facingBranchStart >= 0 && facingBranchEnd > facingInputIndex, 'Facing strategy branch is located');
+  const facingBranch = app.slice(facingBranchStart, facingBranchEnd);
+  assert.match(facingBranch, /<label>Bahnabstand <input[^>]*oninput=\{updateFacingStepover\}[^>]*\/> % Werkzeugdurchmesser<\/label>\{#if radialOperationAdvisory\}<OperationAdvisor hint=\{radialOperationAdvisory\} toolDiameterMm=\{operation\.tool\.diameterMm\}\/>{\/if}/, 'Facing radial advisory is directly below its Bahnabstand field and uses the active tool diameter');
+  const pocketInputIndex = app.indexOf('oninput={updatePocketStepover}');
+  const pocketBranchStart = app.lastIndexOf("{:else if operation.kind==='pocket'}", pocketInputIndex);
+  const pocketBranchEnd = app.indexOf("{:else if operation.kind==='z-level-roughing'}", pocketInputIndex);
+  assert.ok(pocketInputIndex >= 0 && pocketBranchStart >= 0 && pocketBranchEnd > pocketInputIndex, 'Pocket strategy branch is located');
+  const pocketBranch = app.slice(pocketBranchStart, pocketBranchEnd);
+  assert.match(pocketBranch, /<label>Bahnabstand <input[^>]*oninput=\{updatePocketStepover\}[^>]*\/> % Werkzeugdurchmesser<\/label>\{#if radialOperationAdvisory\}<OperationAdvisor hint=\{radialOperationAdvisory\} toolDiameterMm=\{operation\.tool\.diameterMm\}\/>{\/if}/, 'Pocket radial advisory remains directly below its field');
   assert.ok((app.match(/Bahnabstand/g) ?? []).length >= 2, 'pocket and facing use the approved shared term');
   assert.match(app, /Zustellung je Z-Pass/);
   assert.match(app, /Z-Ebenenabstand/);
