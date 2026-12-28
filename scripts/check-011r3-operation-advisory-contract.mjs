@@ -87,6 +87,33 @@ const radialOnly = { ...base, parameters: { ...base.parameters, stepDownMm: reco
 assert.deepEqual(hints(radialOnly).map(item => item.id), ['pocket-radial-stepover-outside-range']);
 console.log('PASS 011-R3: each parameter is compared independently; settings within both ranges produce no hint');
 
+const boundaryBase = {
+  ...base, material: 'steel', machineRigidity: 'medium',
+  tool: { kind: 'end-mill', diameterMm: 3, cuttingLengthMm: 10 }
+};
+const boundaryRecommendation = technology.recommendCuttingEngagement({
+  material: boundaryBase.material, machineRigidity: boundaryBase.machineRigidity,
+  operation: 'pocket', toolKind: boundaryBase.tool.kind,
+  diameterMm: boundaryBase.tool.diameterMm, cuttingLengthMm: boundaryBase.tool.cuttingLengthMm
+});
+assert.equal(boundaryRecommendation.radial?.minMm, 0.141);
+assert.equal(boundaryRecommendation.radial?.maxMm, 0.294);
+const atStepover = stepoverPercent => hints({
+  ...boundaryBase,
+  parameters: {
+    ...boundaryBase.parameters,
+    stepDownMm: boundaryRecommendation.axial.preferredMm,
+    stepoverPercent
+  }
+}).map(item => item.parameter);
+assert.deepEqual(atStepover(4.7), [], 'exact lower radial limit is in range');
+assert.deepEqual(atStepover(9.8), [], 'exact upper radial limit is in range');
+assert.deepEqual(atStepover(4.7001), [], 'just inside the lower radial limit is in range');
+assert.deepEqual(atStepover(9.7999), [], 'just inside the upper radial limit is in range');
+assert.deepEqual(atStepover(4.6999), ['stepoverPercent'], 'just outside the lower radial limit warns');
+assert.deepEqual(atStepover(9.8001), ['stepoverPercent'], 'just outside the upper radial limit warns');
+console.log('PASS 011-R3: exact and near radial boundaries compare without a domain tolerance');
+
 assert.deepEqual(hints({ ...base, parameters: { ...base.parameters, stepDownMm: null } }).map(item => item.parameter), ['stepoverPercent']);
 assert.deepEqual(hints({ ...base, parameters: { ...base.parameters, stepoverPercent: null } }).map(item => item.parameter), ['stepDownMm']);
 assert.deepEqual(hints({ ...base, parameters: { ...base.parameters, entry: null } }).map(item => item.parameter), ['stepoverPercent']);

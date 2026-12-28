@@ -41,6 +41,44 @@ function outsideRange(value: number, range: { minMm: number; maxMm: number }): b
   return assessAdvisoryRange(value, range).level === 'warn';
 }
 
+type DecimalParts = { coefficient: bigint; exponent: number };
+
+function decimalParts(value: number): DecimalParts {
+  const [mantissa, exponentText] = value.toString().toLowerCase().split('e');
+  const decimalPlaces = mantissa.includes('.') ? mantissa.length - mantissa.indexOf('.') - 1 : 0;
+  return {
+    coefficient: BigInt(mantissa.replace('.', '')),
+    exponent: (exponentText ? Number(exponentText) : 0) - decimalPlaces
+  };
+}
+
+function compareDecimalProducts(leftA: number, leftB: number, rightA: number, rightB: number): number {
+  const leftPartsA = decimalParts(leftA);
+  const leftPartsB = decimalParts(leftB);
+  const rightPartsA = decimalParts(rightA);
+  const rightPartsB = decimalParts(rightB);
+  const left = {
+    coefficient: leftPartsA.coefficient * leftPartsB.coefficient,
+    exponent: leftPartsA.exponent + leftPartsB.exponent
+  };
+  const right = {
+    coefficient: rightPartsA.coefficient * rightPartsB.coefficient,
+    exponent: rightPartsA.exponent + rightPartsB.exponent
+  };
+  const commonExponent = Math.min(left.exponent, right.exponent);
+  const scaledLeft = left.coefficient * 10n ** BigInt(left.exponent - commonExponent);
+  const scaledRight = right.coefficient * 10n ** BigInt(right.exponent - commonExponent);
+  return scaledLeft < scaledRight ? -1 : scaledLeft > scaledRight ? 1 : 0;
+}
+
+function outsideRadialRange(stepoverPercent: number, diameterMm: number,
+  range: { minMm: number; maxMm: number }): boolean {
+  // Compare exact decimal inputs as products so e.g. 3 mm × 9.8% equals
+  // 0.294 mm without introducing a domain tolerance for binary float noise.
+  return compareDecimalProducts(diameterMm, stepoverPercent, range.minMm, 100) < 0 ||
+    compareDecimalProducts(diameterMm, stepoverPercent, range.maxMm, 100) > 0;
+}
+
 /**
  * Evaluate only the supplied operation parameters. This is a read-only,
  * format-independent advisory; it does not assess or approve the operation.
@@ -81,8 +119,7 @@ export function evaluateOperationAdvisory(context: OperationAdvisoryContext): Op
   const radial = recommendation.radial;
   const stepoverPercent = parameters.stepoverPercent;
   if (positiveFinite(stepoverPercent) && stepoverPercent <= 100 && radial) {
-    const laneSpacingMm = tool.diameterMm * stepoverPercent / 100;
-    if (outsideRange(laneSpacingMm, radial)) {
+    if (outsideRadialRange(stepoverPercent, tool.diameterMm, radial)) {
       hints.push({
         id: 'pocket-radial-stepover-outside-range',
         parameter: 'stepoverPercent',
