@@ -21,12 +21,6 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Svelte check
         run: pnpm check
-      - name: STEP manufacturing feature inventory
-        run: pnpm check:011g1
-      - name: STEP feature classification and uncertainty
-        run: pnpm check:011g2
-      - name: STEP feature Advisor integration
-        run: pnpm check:011g3
       - name: Drill completeness contract
         run: pnpm check:004w
       - name: Unified geometry placement contract
@@ -183,8 +177,6 @@ jobs:
         run: node scripts/check-011c-chip-thickness.mjs
       - name: Explicit engagement transfer 011-D2 acceptance
         run: node scripts/check-011d2-engagement-transfer.mjs
-      - name: Advisor 011-B regression gate
-        run: pnpm check:011b
       - name: Advisor 011-E5E external library change regression
         run: pnpm check:011e5e
       - name: Advisor 011-E5F explicit library reload regression
@@ -193,18 +185,28 @@ jobs:
         run: pnpm check:011f1
       - name: Advisor 011-F2 material advice regression
         run: pnpm check:011f2
-      - name: Advisor 011-F3 operation proposals regression
-        run: pnpm check:011f3
-      - name: Advisor 011-F4 proposal review regression
-        run: pnpm check:011f4
-      - name: Advisor 011-F5 visual panel regression
-        run: pnpm check:011f5
-      - name: Advisor 011-F6 inspector regression
-        run: pnpm check:011f6
+      - name: Advisor 011-R2 workflow decoupling
+        run: pnpm check:011r2
+      - name: Advisor 011-R3 operation advisory contract
+        run: pnpm check:011r3
+      - name: Advisor 011-R4 operation advisory UI
+        run: pnpm check:011r4
+      - name: Advisor 011-R5B operation advisory coverage
+        run: pnpm check:011r5b
+      - name: Advisor 011-R5B-A2 assigned tool context integrity
+        run: pnpm check:011r5b-a2
+      - name: Advisor 011-R6 legacy cleanup architecture
+        run: pnpm check:011r6
+      - name: Adaptive inspector layout
+        run: pnpm check:011g4b
       - name: Adaptive inspector task accordions
         run: pnpm check:011g4c2
-      - name: STEP Advisor inspector consolidation
+      - name: Job Preflight consolidation contracts
         run: pnpm check:011g4c3
+      - name: Native STEP reference integrity
+        run: pnpm check:011g4d1
+      - name: Advisor viewport integration remains retired
+        run: pnpm check:011g4d2
       - name: Frontend build
         run: pnpm build
       - name: Rust check

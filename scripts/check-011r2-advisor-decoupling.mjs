@@ -35,8 +35,23 @@ assert.match(feedsSource, /export function calculateFeedsSpeeds/);
 assert.match(engagementSource, /export function recommendCuttingEngagement/);
 assert.match(chipSource, /export function assessChipThickness/);
 assert.match(toolTypesSource, /export type MillingTool =/);
-for (const legacy of ['src/lib/StepAdvisorPanel.svelte', 'src/lib/stepAdvisorGeometryPipeline.ts', 'src/lib/stepFeatureClassification.ts', 'src/lib/stepCuttingAdvice.ts', 'src/lib/stepOperationProposals.ts', 'src/lib/stepProposalReview.ts']) {
-  assert.ok(fs.existsSync(legacy), `${legacy} is retained for the 011-R6 cleanup decision`);
+for (const legacy of [
+  'src/lib/StepAdvisorPanel.svelte',
+  'src/lib/stepManufacturingFeatureInventory.ts',
+  'src/lib/stepFeatureClassification.ts',
+  'src/lib/stepAdvisorGeometryPipeline.ts',
+  'src/lib/stepAdvisorFeatureOverview.ts',
+  'src/lib/advisorStepFeasibility.ts',
+  'src/lib/stepToolMatching.ts',
+  'src/lib/stepCuttingAdvice.ts',
+  'src/lib/stepOperationProposals.ts',
+  'src/lib/stepProposalReview.ts',
+  'src/lib/stepAdvisorInspector.ts',
+  'src/lib/stepAdvisorMessages.ts',
+  'src/lib/stepAdvisorViewportSelection.ts',
+  'src/lib/stepAdvisorDisclosure.ts'
+]) {
+  assert.equal(fs.existsSync(legacy), false, `${legacy} is not part of the active architecture`);
 }
 
 const vite = await createServer({
