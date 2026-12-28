@@ -353,11 +353,11 @@
           <div class="kv"><span>ap Startwert</span><b>{n(engagementAdvice.axial.preferredMm,3)} mm</b></div>
           <p class="body-copy">Bereich: {n(engagementAdvice.axial.minMm,3)}–{n(engagementAdvice.axial.maxMm,3)} mm</p>
           {#if axialCheck}<p class="body-copy">Aktuelle Z-Zustellung: {axialCheck.level.toUpperCase()} – {axialCheck.messages[0]}</p>{/if}
-          {#if radialCheck}<p class="body-copy">Spurabstand-Vergleich: {radialCheck.level.toUpperCase()} – {radialCheck.messages[0]}</p>{/if}
+          {#if radialCheck}<p class="body-copy">Bahnabstand-Vergleich: {radialCheck.level.toUpperCase()} – {radialCheck.messages[0]}</p>{/if}
           {#if displayedChip?.status==='advisory'}
             <p class="body-copy">Idealisierte Spanungsdicke bei ae-Startwert: {n(displayedChip.estimatedMaxChipThicknessMm,4)} mm. Kein tatsächlicher Materialkontakt-Nachweis.</p>
           {/if}
-          <p class="note-line">ae ist eine Eingriffsbreite, nicht zwingend der Spurabstand. Helix-Zustellung pro Umdrehung ist kein gewöhnliches ap. Die Werte werden nicht automatisch übernommen. Bestehende NC- und Preflight-Prüfungen bleiben maßgeblich.</p>
+          <p class="note-line">Der Bahnabstand ist nicht zwingend der tatsächliche radiale Eingriff (ae). Helix-Zustellung pro Umdrehung ist kein gewöhnliches ap. Die Werte werden nicht automatisch übernommen. Bestehende NC- und Preflight-Prüfungen bleiben maßgeblich.</p>
         {:else}
           <p class="body-copy">{engagementAdvice?.notes[0]??'Für diese Werkzeug- und Operationskombination liegen noch keine Empfehlungen vor.'}</p>
         {/if}
@@ -367,12 +367,12 @@
           <h3>Zustellungen ausdrücklich übernehmen</h3>
           {#if !geometryMatches}<p class="note-line">Bitte Werkzeugtyp, Durchmesser und Schneidenlänge mit der Zieloperation abgleichen. Ohne identische Werkzeuggeometrie ist die Übernahme gesperrt.</p>{/if}
           <label style="display:block;margin:9px 0"><input type="checkbox" checked={selectedAxial} onchange={e=>selectEngagement('axial',e.currentTarget.checked)} disabled={!geometryMatches||!axialAllowed}/> ap als Zustellung übernehmen</label>
-          <label style="display:block;margin:9px 0"><input type="checkbox" checked={selectedRadial} onchange={e=>selectEngagement('radial',e.currentTarget.checked)} disabled={!geometryMatches||!radialAllowed}/> ae-Startwert in Spurabstand umrechnen</label>
+          <label style="display:block;margin:9px 0"><input type="checkbox" checked={selectedRadial} onchange={e=>selectEngagement('radial',e.currentTarget.checked)} disabled={!geometryMatches||!radialAllowed}/> ae-Startwert in Bahnabstand umrechnen</label>
           {#if helixDepth}<p class="note-line">Helix: axiale Zustellung pro Umdrehung wird nicht überschrieben.</p>{/if}
           {#if transferPreview?.status==='unavailable'&&(selectedAxial||selectedRadial)}
             <p class="note-line">{transferPreview.reason}</p>
           {/if}
-          <p class="body-copy">Nur gewählte Felder werden nach erneuter Prüfung übernommen. Keine Werkzeug-/Drehzahl-/Vorschubübernahme und keine Fertigungsfreigabe. Spurabstand ist nicht tatsächlicher ae.</p>
+          <p class="body-copy">Nur gewählte Felder werden nach erneuter Prüfung übernommen. Keine Werkzeug-/Drehzahl-/Vorschubübernahme und keine Fertigungsfreigabe. Bahnabstand ist nicht tatsächlicher radialer Eingriff (ae).</p>
           <button class="primary-action apply-button" disabled={!geometryMatches||transferPreview?.status!=='ready'} onclick={transferEngagement}>Ausgewählte Zustellungen übernehmen</button>
         </section>
       {/if}

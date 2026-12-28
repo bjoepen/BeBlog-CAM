@@ -27,7 +27,15 @@ export type OperationAdvisoryContext = {
 };
 
 export type OperationAdvisoryHint = {
-  id: 'pocket-axial-stepdown-outside-range' | 'pocket-radial-stepover-outside-range';
+  id:
+    | 'pocket-axial-stepdown-outside-range'
+    | 'pocket-radial-stepover-outside-range'
+    | 'facing-axial-stepdown-outside-range'
+    | 'facing-lateral-lane-spacing-outside-range'
+    | 'contour-axial-stepdown-outside-range'
+    | 'trochoidal-axial-stepdown-outside-range'
+    | 'z-level-axial-level-spacing-outside-range'
+    | '3d-axial-level-spacing-outside-range';
   parameter: AdvisoryParameter;
   deviation: AdvisoryDeviation;
   text: string;
@@ -92,7 +100,7 @@ function radialDeviation(stepoverPercent: number, diameterMm: number,
  * format-independent advisory; it does not assess or approve the operation.
  */
 export function evaluateOperationAdvisory(context: OperationAdvisoryContext): OperationAdvisoryHint[] {
-  if (!context || context.operationKind !== 'pocket' || !context.parameters) return [];
+  if (!context || !context.parameters) return [];
   const { material, machineRigidity, tool, parameters } = context;
   if (!tool || !tool.kind || !positiveFinite(tool.diameterMm) ||
       !positiveFinite(tool.cuttingLengthMm) || !material ||
@@ -101,7 +109,7 @@ export function evaluateOperationAdvisory(context: OperationAdvisoryContext): Op
   const recommendation = recommendCuttingEngagement({
     material,
     machineRigidity,
-    operation: 'pocket',
+    operation: context.operationKind,
     toolKind: tool.kind,
     diameterMm: tool.diameterMm,
     cuttingLengthMm: tool.cuttingLengthMm
@@ -111,13 +119,23 @@ export function evaluateOperationAdvisory(context: OperationAdvisoryContext): Op
   const hints: OperationAdvisoryHint[] = [];
   const axial = recommendation.axial;
   // Helix stepDownMm is mm/revolution, not the ordinary axial pass depth used
-  // by the existing engagement range. Other or unknown entry semantics stay
-  // unassessed instead of being assigned a meaning by the Advisor.
+  // by the existing engagement range. Trochoidal production passes stepDownMm
+  // directly as the Z-level increment; Z-level and 3D roughing use it as their
+  // Z-level interval, so those hints are explicitly presented as orientation.
   const axialDeviation = axial && positiveFinite(parameters.stepDownMm)
     ? rangeDeviation(parameters.stepDownMm, axial) : null;
-  if ((parameters.entry === 'plunge' || parameters.entry === 'ramp') && axial && axialDeviation) {
-    hints.push({
-      id: 'pocket-axial-stepdown-outside-range',
+  const axialSemanticsSupported = context.operationKind !== 'pocket' ||
+    parameters.entry === 'plunge' || parameters.entry === 'ramp';
+  if (axialSemanticsSupported && axial && axialDeviation) {
+    const id = context.operationKind === 'pocket' ? 'pocket-axial-stepdown-outside-range'
+      : context.operationKind === 'facing' ? 'facing-axial-stepdown-outside-range'
+      : context.operationKind === 'contour' ? 'contour-axial-stepdown-outside-range'
+      : context.operationKind === 'trochoidal-contour-roughing' ? 'trochoidal-axial-stepdown-outside-range'
+      : context.operationKind === 'z-level-roughing' ? 'z-level-axial-level-spacing-outside-range'
+      : context.operationKind === '3d-roughing' ? '3d-axial-level-spacing-outside-range'
+      : null;
+    if (id) hints.push({
+      id,
       parameter: 'stepDownMm',
       deviation: axialDeviation,
       text: `Axiale Zustellung liegt außerhalb des heuristischen Richtbereichs (${axial.minMm.toFixed(3)}–${axial.maxMm.toFixed(3)} mm). Manuelle Prüfung empfohlen.`,
@@ -125,16 +143,19 @@ export function evaluateOperationAdvisory(context: OperationAdvisoryContext): Op
     });
   }
 
-  const radial = recommendation.radial;
+  const supportsLateralAdvisory = context.operationKind === 'pocket' || context.operationKind === 'facing';
   const stepoverPercent = parameters.stepoverPercent;
-  if (positiveFinite(stepoverPercent) && stepoverPercent <= 100 && radial) {
+  const radial = recommendation.radial;
+  if (supportsLateralAdvisory && positiveFinite(stepoverPercent) && stepoverPercent <= 100 && radial) {
     const deviation = radialDeviation(stepoverPercent, tool.diameterMm, radial);
     if (deviation) {
       hints.push({
-        id: 'pocket-radial-stepover-outside-range',
+        id: context.operationKind === 'pocket'
+          ? 'pocket-radial-stepover-outside-range'
+          : 'facing-lateral-lane-spacing-outside-range',
         parameter: 'stepoverPercent',
         deviation,
-        text: `Spurabstand liegt außerhalb des heuristischen ae-Vergleichsbereichs (${radial.minMm.toFixed(3)}–${radial.maxMm.toFixed(3)} mm). ae ist nicht zwingend gleich dem Spurabstand; manuelle Prüfung empfohlen.`,
+        text: `Bahnabstand liegt außerhalb des heuristischen Orientierungsbereichs (${radial.minMm.toFixed(3)}–${radial.maxMm.toFixed(3)} mm). Der tatsächliche radiale Eingriff (ae) kann abweichen; manuelle Prüfung empfohlen.`,
         referenceRange: { minMm: radial.minMm, maxMm: radial.maxMm, unit: 'mm' }
       });
     }

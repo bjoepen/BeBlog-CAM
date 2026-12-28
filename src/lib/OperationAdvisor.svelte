@@ -11,21 +11,31 @@
         maxPercent: hint.referenceRange.maxMm / toolDiameterMm * 100
       }
     : null;
+  $: zLevelOrientation = hint.id === 'z-level-axial-level-spacing-outside-range' ||
+    hint.id === '3d-axial-level-spacing-outside-range';
   $: message = hint.parameter === 'stepDownMm'
-    ? hint.deviation === 'above' ? 'Geringere Zustellung empfohlen.' : 'Zustellung liegt unter dem Richtbereich.'
-    : hint.deviation === 'above' ? 'Geringeren Spurabstand prüfen.' : 'Spurabstand liegt unter dem Orientierungsbereich.';
+    ? zLevelOrientation
+      ? hint.deviation === 'above' ? 'Geringeren Z-Ebenenabstand prüfen.' : 'Z-Ebenenabstand liegt unter dem Orientierungsbereich.'
+      : hint.deviation === 'above' ? 'Geringere Zustellung je Z-Pass empfohlen.' : 'Zustellung je Z-Pass liegt unter dem Richtbereich.'
+    : hint.deviation === 'above' ? 'Geringeren Bahnabstand prüfen.' : 'Bahnabstand liegt unter dem Orientierungsbereich.';
+  $: isOrientation = hint.parameter === 'stepoverPercent' || zLevelOrientation;
   const percentLabel = (value: number) => Number(value.toFixed(8)).toLocaleString('de-DE', { maximumFractionDigits: 1 });
   $: rangeLabel = hint.parameter === 'stepDownMm'
-    ? `Richtbereich: ${hint.referenceRange.minMm.toLocaleString('de-DE', { minimumFractionDigits: 3, maximumFractionDigits: 3 })}–${hint.referenceRange.maxMm.toLocaleString('de-DE', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} mm`
+    ? `${isOrientation ? 'Orientierungsbereich' : 'Richtbereich'}: ${hint.referenceRange.minMm.toLocaleString('de-DE', { minimumFractionDigits: 3, maximumFractionDigits: 3 })}–${hint.referenceRange.maxMm.toLocaleString('de-DE', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} mm`
     : radialRange
       ? `Orientierungsbereich: ${percentLabel(radialRange.minPercent)}–${percentLabel(radialRange.maxPercent)} %`
       : '';
+  $: caveat = zLevelOrientation
+    ? 'Der tatsächliche axiale Eingriff kann geometrieabhängig abweichen.'
+    : hint.parameter === 'stepoverPercent'
+      ? 'Der tatsächliche radiale Eingriff (ae) kann abweichen.'
+      : null;
 </script>
 
 <p class="operation-advisory-hint" data-advisory-id={hint.id} data-deviation={hint.deviation}>
   <strong>{message}</strong>
   <span>{rangeLabel}</span>
-  {#if hint.parameter === 'stepoverPercent'}<small>Der tatsächliche radiale Eingriff kann abweichen.</small>{/if}
+  {#if caveat}<small>{caveat}</small>{/if}
 </p>
 
 <style>

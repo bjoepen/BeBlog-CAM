@@ -73,12 +73,12 @@ try {
   };
   const fullAdvice = renderHints(hintsFor(outsideBoth));
   assert.match(fullAdvice, /data-advisory-id="pocket-axial-stepdown-outside-range"/);
-  assert.match(fullAdvice, /Geringere Zustellung empfohlen\./);
+  assert.match(fullAdvice, /Geringere Zustellung je Z-Pass empfohlen\./);
   assert.match(fullAdvice, /Richtbereich: [\d,.]+–[\d,.]+ mm/);
   assert.match(fullAdvice, /data-advisory-id="pocket-radial-stepover-outside-range"/);
-  assert.match(fullAdvice, /Geringeren Spurabstand prüfen\./);
+  assert.match(fullAdvice, /Geringeren Bahnabstand prüfen\./);
   assert.match(fullAdvice, /Orientierungsbereich: [\d,.]+–[\d,.]+ %/);
-  assert.match(fullAdvice, /Der tatsächliche radiale Eingriff kann abweichen\./);
+  assert.match(fullAdvice, /Der tatsächliche radiale Eingriff \(ae\) kann abweichen\./);
   assert.doesNotMatch(fullAdvice, /<details|Advisor</);
   console.log('PASS 011-R4a: rendered hints use parameter-specific, directional German wording and matching units');
 
@@ -90,12 +90,12 @@ try {
   assert.equal(renderHints(hintsFor(withinRange)), '', 'no advisory need renders no parameter note');
   const axialAbove = hintsFor({ ...withinRange, stepDownMm: recommendation.axial.maxMm + 0.1 });
   const axialBelow = hintsFor({ ...withinRange, stepDownMm: recommendation.axial.minMm / 2 });
-  assert.match(renderHints(axialAbove), /Geringere Zustellung empfohlen\./);
-  assert.match(renderHints(axialBelow), /Zustellung liegt unter dem Richtbereich\./);
+  assert.match(renderHints(axialAbove), /Geringere Zustellung je Z-Pass empfohlen\./);
+  assert.match(renderHints(axialBelow), /Zustellung je Z-Pass liegt unter dem Richtbereich\./);
   const radialAbove = hintsFor({ ...withinRange, stepoverPercent: 40 });
   const radialBelow = hintsFor({ ...withinRange, stepoverPercent: recommendation.radial.minMm / operation.tool.diameterMm * 50 });
-  assert.match(renderHints(radialAbove), /Geringeren Spurabstand prüfen\./);
-  assert.match(renderHints(radialBelow), /Spurabstand liegt unter dem Orientierungsbereich\./);
+  assert.match(renderHints(radialAbove), /Geringeren Bahnabstand prüfen\./);
+  assert.match(renderHints(radialBelow), /Bahnabstand liegt unter dem Orientierungsbereich\./);
   console.log('PASS 011-R4a: above and below deviations come from the advisory evaluation for each parameter');
 
   const radialAtThree = renderHint(radialAbove.find(hint => hint.parameter === 'stepoverPercent'));
@@ -137,7 +137,7 @@ try {
   assert.equal((app.match(/evaluateOperationAdvisory\(/g) ?? []).length, 1, 'App evaluates once for the active context');
   assert.match(app, /axialOperationAdvisory = operationAdvisoryHints\.find\(hint=>hint\.parameter==='stepDownMm'\)/);
   assert.match(app, /radialOperationAdvisory = operationAdvisoryHints\.find\(hint=>hint\.parameter==='stepoverPercent'\)/);
-  assert.match(app, /\{#if operation\.kind==='pocket' && axialOperationAdvisory\}<OperationAdvisor hint=\{axialOperationAdvisory\}/);
+  assert.match(app, /\{#if axialOperationAdvisory\}<OperationAdvisor hint=\{axialOperationAdvisory\}/);
   assert.match(app, /\{#if radialOperationAdvisory\}<OperationAdvisor hint=\{radialOperationAdvisory\}/);
   assert.doesNotMatch(app, /<OperationAdvisor operation=/);
   assert.match(app, /bind:machineRigidity/);
@@ -147,8 +147,8 @@ try {
   assert.match(calculator, /aria-label="Maschinensteifigkeit"/);
   assert.match(calculator, /bind:value=\{machineRigidity\}/);
   assert.doesNotMatch(advisorSource, /evaluateOperationAdvisory|<details/);
-  assert.match(app, /\/> mm<\/label>\{#if operation\.kind==='pocket' && axialOperationAdvisory\}/);
-  assert.match(app, /Seitliche Zustellung[\s\S]{0,300}\{#if radialOperationAdvisory\}/);
+  assert.match(app, /value=\{operation\.stepDownMm\}[\s\S]{0,300}\{#if axialOperationAdvisory\}<OperationAdvisor/);
+  assert.match(app, /Bahnabstand[\s\S]{0,300}\{#if radialOperationAdvisory\}/);
   assert.doesNotMatch(app, /004W1|004P/);
   for (const [file, pattern] of [
     ['src/lib/jobPreflight.ts', /operationAdvisory|evaluateOperationAdvisory/],
