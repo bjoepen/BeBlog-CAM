@@ -70,7 +70,7 @@ assert.deepEqual(outsideBoth[1].referenceRange, {
   minMm: recommendation.radial.minMm, maxMm: recommendation.radial.maxMm, unit: 'mm'
 });
 assert.ok(outsideBoth.every(item => /manuelle Prüfung empfohlen\./i.test(item.text)));
-assert.match(outsideBoth[1].text, /ae ist nicht zwingend gleich dem Spurabstand/);
+assert.match(outsideBoth[1].text, /Der tatsächliche radiale Eingriff \(ae\) kann abweichen/);
 const belowBoth = hints({ ...base, parameters: {
   ...base.parameters,
   stepDownMm: recommendation.axial.minMm / 2,

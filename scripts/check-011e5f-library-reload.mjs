@@ -52,7 +52,7 @@ const handlerJs=ts.transpileModule('function reloadLibrary(){'+handlerMatch[1]+'
   compilerOptions:{target:ts.ScriptTarget.ES2022}
 }).outputText;
 const runHandler=new Function('confirmed','reloadAdvisorToolLibrary','get','advisorToolLibrary','localStorage','createMillingTool',
-  'let library=[{id:"draft"}],selectedToolId="draft",tool={id:"draft"},transferMessage="draft",applyAxial=true,applyRadial=true,reviewedContext="draft",libraryMessage="previous";'+
+  'let library=[{id:"draft"}],selectedToolId="draft",tool={id:"draft"},transferMessage="draft",applyAxial=true,applyRadial=true,reviewedContext="draft",libraryMessage="previous",targetOperation=null,toolContextState="free",toolDraftDirty=true,hasUnsavedToolChanges=true;'+
   'const window={confirm:()=>confirmed};'+handlerJs+
   'reloadLibrary();return {library,selectedToolId,tool,transferMessage,applyAxial,applyRadial,reviewedContext,libraryMessage};');
 let reloadCalls=0;
