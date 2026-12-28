@@ -159,7 +159,8 @@
     "check:011g4d1": "node scripts/check-011g4d1-native-geometry-references.mjs",
     "check:011g4d2": "node scripts/check-011g4d2-advisor-viewport-highlight.mjs",
     "check:011r2": "node scripts/check-011r2-advisor-decoupling.mjs",
-    "check:011r3": "node scripts/check-011r3-operation-advisory-contract.mjs"
+    "check:011r3": "node scripts/check-011r3-operation-advisory-contract.mjs",
+    "check:011r4": "node scripts/check-011r4-operation-advisory-mvp.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.0.0",

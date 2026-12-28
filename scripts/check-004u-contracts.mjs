@@ -17,10 +17,10 @@ const checks=[
   ['fixture collision distinguishes spindle nose and carriage',kernel.includes("SpindleHeadCollisionKind='spindle-nose'|'z-carriage'")&&kernel.includes('Spindelnase/Spannzange')&&kernel.includes('Z-Schlitten-Hüllkörper')],
   ['invalid head geometry fails instead of guessing',kernel.includes('validateSpindleHeadGeometry')&&kernel.includes('Spindelnasen-Durchmesser muss positiv sein')],
   ['canonical contract exposes machine motions for 004U',canonical.includes('CanonicalMachineMotion')&&canonical.includes("kind:'rapid3'")],
-  ['004U setup persists spindle and optional carriage geometry',setup.includes('Spindelkopf · 004U')&&setup.includes('spindleNoseBottomOffsetMm')&&setup.includes('carriageEnabled')],
+  ['spindle setup persists spindle and optional carriage geometry',setup.includes('<strong>Spindelkopf</strong>')&&setup.includes('spindleNoseBottomOffsetMm')&&setup.includes('carriageEnabled')],
   ['app wires 004U profile into preflight and export',app.includes('spindleHeadEnabled')&&app.includes('SpindleHeadSetupPanel')&&app.includes('spindleHead={spindleHeadEnabled?spindleHead:null}')],
   ['job preflight runs spindle head collision on canonical motions',preflight.includes('validateSpindleHeadAgainstFixtures')&&preflight.includes('Spindelkopf:')&&preflight.includes('spindleHead:JobPreflightSpindleHead')],
-  ['preflight panel visibly renders 004U status',preflightPanel.includes('004U Spindelkopf')&&preflightPanel.includes('op.spindleHead.level')],
+  ['preflight panel visibly renders spindle head status',preflightPanel.includes('Spindelkopf · {op.spindleHead.level.toUpperCase()}')&&preflightPanel.includes('op.spindleHead.level')],
   ['NC export receives same 004U safety profile',jobPanel.includes('spindleHead:SpindleHeadGeometry|null')&&jobPanel.includes('machineWcsOrigin,spindleHead')],
   ['package exposes local-first 004U gate',pkg.includes('"check:004u": "node scripts/check-004u-contracts.mjs"')],
 ];

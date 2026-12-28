@@ -20,7 +20,7 @@ const checks=[
   ['004R reuses 004Q tool assembly truth',fixture.includes("from './toolAssemblyCollision'")&&assembly.includes('export type ToolAssemblyGeometry')],
   ['fixture editor is part of setup flow',app.includes('FixtureSetupPanel')&&app.includes('let fixtures:FixtureVolume[]')&&setup.includes('+ Spannmittel')],
   ['job preflight consumes configured fixtures',preflight.includes('fixtures?:FixtureVolume[]')&&preflight.includes('validateToolAssemblyAgainstFixtures')&&preflight.includes('fixtureCollision')],
-  ['preflight panel exposes visible 004R status',panel.includes('004R Spannmittel')&&panel.includes('op.fixtureCollision')],
+  ['preflight panel exposes visible fixture status',panel.includes('Spannmittel · {op.fixtureCollision.level.toUpperCase()}')&&panel.includes('op.fixtureCollision')],
   ['NC export reuses fixture-aware preflight',job.includes('fixtures?:FixtureVolume[]')&&job.includes('preflight=validateJob(args)')&&jobPanel.includes('operations,fixtures')],
   ['package exposes local-first 004R gate',pkg.includes('"check:004r": "node scripts/check-004r-contracts.mjs"')],
 ];

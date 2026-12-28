@@ -62,6 +62,7 @@ assert.deepEqual(outsideBoth.map(item => item.id), [
   'pocket-axial-stepdown-outside-range', 'pocket-radial-stepover-outside-range'
 ]);
 assert.deepEqual(outsideBoth.map(item => item.parameter), ['stepDownMm', 'stepoverPercent']);
+assert.deepEqual(outsideBoth.map(item => item.deviation), ['above', 'above']);
 assert.deepEqual(outsideBoth[0].referenceRange, {
   minMm: recommendation.axial.minMm, maxMm: recommendation.axial.maxMm, unit: 'mm'
 });
@@ -70,6 +71,12 @@ assert.deepEqual(outsideBoth[1].referenceRange, {
 });
 assert.ok(outsideBoth.every(item => /manuelle Prüfung empfohlen\./i.test(item.text)));
 assert.match(outsideBoth[1].text, /ae ist nicht zwingend gleich dem Spurabstand/);
+const belowBoth = hints({ ...base, parameters: {
+  ...base.parameters,
+  stepDownMm: recommendation.axial.minMm / 2,
+  stepoverPercent: recommendation.radial.minMm / base.tool.diameterMm * 50
+} });
+assert.deepEqual(belowBoth.map(item => item.deviation), ['below', 'below']);
 console.log('PASS 011-R3: pocket operation emits distinct axial and radial hints using existing heuristic ranges');
 
 const withinBoth = {
@@ -150,8 +157,15 @@ const app = fs.readFileSync(new URL('../src/App.svelte', import.meta.url), 'utf8
 const geometry = fs.readFileSync(new URL('../src/lib/GeometryView.svelte', import.meta.url), 'utf8');
 const preflight = fs.readFileSync(new URL('../src/lib/jobPreflight.ts', import.meta.url), 'utf8');
 const gcode = fs.readFileSync(new URL('../src/lib/jobGcode.ts', import.meta.url), 'utf8');
-assert.doesNotMatch(app, /operationAdvisory|evaluateOperationAdvisory/);
+const advisorUi = fs.readFileSync(new URL('../src/lib/OperationAdvisor.svelte', import.meta.url), 'utf8');
+assert.match(app, /evaluateOperationAdvisory\(/);
+assert.match(app, /axialOperationAdvisory = operationAdvisoryHints\.find/);
+assert.match(app, /radialOperationAdvisory = operationAdvisoryHints\.find/);
+assert.match(app, /<OperationAdvisor hint=\{axialOperationAdvisory\}/);
+assert.match(app, /<OperationAdvisor hint=\{radialOperationAdvisory\}/);
+assert.doesNotMatch(advisorUi, /evaluateOperationAdvisory/);
+assert.match(advisorUi, /hint\.deviation/);
 assert.doesNotMatch(geometry, /operationAdvisory|evaluateOperationAdvisory/);
 assert.doesNotMatch(preflight, /operationAdvisory|evaluateOperationAdvisory/);
 assert.doesNotMatch(gcode, /operationAdvisory|evaluateOperationAdvisory/);
-console.log('PASS 011-R3: advisory remains isolated from App, Viewport, Job Preflight and G-code');
+console.log('PASS 011-R3: UI delegates advice to the contract; Viewport, Job Preflight and G-code remain independent');

@@ -25,7 +25,7 @@ const checks=[
   ['app persists transferred assembly geometry',app.includes('holderDiameterMm:transfer.holderDiameterMm')&&app.includes('stickoutMm:transfer.stickoutMm')],
   ['job preflight runs 004Q against previous rest stock',preflight.includes('validateToolAssemblyAgainstRestStock')&&preflight.includes('previousOperations:stockSimulationOperations')&&preflight.includes('Werkzeugbaugruppe:')],
   ['job preflight exposes structured 004Q result',preflight.includes('JobPreflightToolAssembly')&&preflight.includes('toolAssembly={level:holderLevel')&&preflight.includes('toolAssembly});')],
-  ['preflight panel renders visible 004Q PASS WARN FAIL status',preflightPanel.includes('004Q Werkzeugbaugruppe')&&preflightPanel.includes('op.toolAssembly.level')&&preflightPanel.includes('Reichweite und Halterfreiraum')],
+  ['preflight panel renders tool assembly PASS WARN FAIL status',preflightPanel.includes('Werkzeugbaugruppe · {op.toolAssembly.level.toUpperCase()}')&&preflightPanel.includes('op.toolAssembly.level')&&preflightPanel.includes('Reichweite und Halterfreiraum')],
   ['package exposes local-first 004Q gate',pkg.includes('"check:004q": "node scripts/check-004q-contracts.mjs"')],
 ];
 let failed=false;for(const [label,ok] of checks){console.log(`${ok?'PASS':'FAIL'} 004Q: ${label}`);if(!ok)failed=true;}if(failed)process.exit(1);

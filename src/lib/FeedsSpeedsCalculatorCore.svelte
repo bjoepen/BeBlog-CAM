@@ -34,6 +34,7 @@
   export let onTargetOperationChange:((id:string)=>void)|undefined=undefined;
   export let onApplyToOperation:((transfer:ToolOperationTransfer)=>void)|undefined=undefined;
   export let onEngagementTransfer:((request:{operationId:string;operationSnapshot:string;material:EngagementMaterial;machineRigidity:'light'|'medium'|'rigid';applyAxial:boolean;applyRadial:boolean})=>void)|undefined=undefined;
+  export let machineRigidity:'light'|'medium'|'rigid'='light';
 
   let activeTab:ToolTab='data';
   let tool:MillingTool=createMillingTool('end-mill','tool-draft');
@@ -45,7 +46,6 @@
   let importInput:HTMLInputElement;
   let transferMessage='';
   let appliedMaterial:MaterialKind|null=null;
-  let machineRigidity:'light'|'medium'|'rigid'='light';
   let applyAxial=false, applyRadial=false;
   let reviewedContext:string|null=null;
   let lastSeenContext:string|null=null;
@@ -303,14 +303,14 @@
           <section class="field-card"><div class="field-block"><b>Spitzenwinkel</b><span class="input-line"><input class="numeric-input" type="number" min="1" max="179" step="1" value={tool.angleDeg} oninput={e=>setNumber('angleDeg',e)}/><em>°</em></span></div></section>
           <section class="field-card"><div class="field-block"><b>Spitzen-Ø</b><span class="input-line"><input class="numeric-input" type="number" min="0.01" step="0.05" value={tool.tipDiameterMm} oninput={e=>setNumber('tipDiameterMm',e)}/><em>mm</em></span></div></section>
         {/if}
-        <section class="field-card"><div class="field-block"><b>Auskragung</b><span class="input-line"><input class="numeric-input" type="number" min="0.1" step="0.1" value={tool.stickoutMm} oninput={e=>setNumber('stickoutMm',e)}/><em>mm</em></span><small>Werkzeugspitze bis Unterkante Spannzange/Halter; wird von der 004Q-Reichweitenprüfung verwendet.</small></div></section>
+        <section class="field-card"><div class="field-block"><b>Auskragung</b><span class="input-line"><input class="numeric-input" type="number" min="0.1" step="0.1" value={tool.stickoutMm} oninput={e=>setNumber('stickoutMm',e)}/><em>mm</em></span><small>Werkzeugspitze bis Unterkante Spannzange/Halter; wird von der Reichweitenprüfung verwendet.</small></div></section>
         <section class="field-card"><div class="field-block"><b>Halter-Ø</b><span class="input-line"><input class="numeric-input" type="number" min="0.1" step="0.1" value={tool.holderDiameterMm} oninput={e=>setNumber('holderDiameterMm',e)}/><em>mm</em></span><small>Konservativer Außendurchmesser von Spannzange bzw. Halter für die Kollisionsprüfung.</small></div></section>
       </div>
 
       <section class="recognized"><span>✓</span><div><b>{millingToolLabels[tool.kind]}</b><p>{toolGeometrySummary(tool)} · {tool.flutes} Schneide{tool.flutes===1?'':'n'}</p></div></section>
       {#if libraryMessage}<p class="inline-message">{libraryMessage}</p>{/if}
       <button class="formula-toggle" onclick={()=>formulaOpen=!formulaOpen}><span>☷ &nbsp; Formeln &amp; Erklärung</span><b>{formulaOpen?'⌃':'⌄'}</b></button>
-      {#if formulaOpen}<section class="formula"><code>n = (vc × 1000) / (π × d)</code><code>fz_material = fz_werkzeug × Materialfaktor</code><code>vf = n × z × fz_material</code><p>001T trennt Werkzeuggeometrie und Schnittdaten. Der Werkzeugtyp definiert die erforderlichen Geometriefelder; Material und Maschinenlimit beeinflussen anschließend die Schnittdaten.</p></section>{/if}
+      {#if formulaOpen}<section class="formula"><code>n = (vc × 1000) / (π × d)</code><code>fz_material = fz_werkzeug × Materialfaktor</code><code>vf = n × z × fz_material</code><p>Werkzeugdaten trennen Werkzeuggeometrie und Schnittdaten. Der Werkzeugtyp definiert die erforderlichen Geometriefelder; Material und Maschinenlimit beeinflussen anschließend die Schnittdaten.</p></section>{/if}
     </main>
 
     <aside class="side-column">
@@ -330,7 +330,7 @@
         <section class="field-card"><div class="field-block"><b>Schnittgeschwindigkeit (vc)</b><span class="input-line"><input class="numeric-input" type="number" min="1" step="5" bind:value={cuttingSpeed}/><em>m/min</em></span><small>Startwert aus {materialProfile.label}; bewusst überschreibbar.</small></div></section>
         <section class="field-card"><div class="field-block"><b>Zahnvorschub Werkzeug (fz)</b><span class="input-line"><input class="numeric-input" type="number" min=".001" step=".005" value={tool.chipLoadMm} oninput={e=>setNumber('chipLoadMm',e)}/><em>mm</em></span><small>Wirksam für {materialProfile.label}: {n(effectiveChipLoad,3)} mm/Z.</small></div></section>
       </div>
-      {#if tool.kind==='v-bit'}<p class="note-line">Für 001T wird die Schnittdatenrechnung beim V-Fräser mit dem maximalen Werkzeugdurchmesser durchgeführt. Eine tiefenabhängige wirksame Schneidenbreite folgt erst mit einer V-Carve-Strategie.</p>{/if}
+      {#if tool.kind==='v-bit'}<p class="note-line">Beim V-Fräser erfolgt die Schnittdatenrechnung mit dem maximalen Werkzeugdurchmesser. Eine tiefenabhängige wirksame Schneidenbreite folgt erst mit einer V-Carve-Strategie.</p>{/if}
       <section class="hero-result"><div><span>Rechnerisch</span><strong>{n(calculated?.spindleRpm)} <small>1/min</small></strong><small>{n(calculated?.feedMmMin)} mm/min</small></div><div class="arrow">→</div><div><span>Für Maschinenprofil</span><strong>{n(recommendedRpm)} <small>1/min</small></strong><small>{n(recommendedFeed)} mm/min</small></div></section>
       <section class="card machine-wide"><h3>Maschinenprofil <small>(optional, aber sichtbar)</small></h3><div class="machine-fields"><label>Max. Drehzahl <span class="mini-input"><input class="machine-input" type="number" min="1" step="500" bind:value={maxSpindleRpm}/><em>1/min</em></span></label><label>Max. Vorschub (XY) <span class="mini-input"><input class="machine-input" type="number" min="1" step="100" bind:value={maxFeedMmMin}/><em>mm/min</em></span></label></div><div class="presets"><button class:active={maxSpindleRpm===12000} onclick={()=>setSpindlePreset(12000)}>12.000</button><button class:active={maxSpindleRpm===18000} onclick={()=>setSpindlePreset(18000)}>18.000</button><button class:active={maxSpindleRpm===24000} onclick={()=>setSpindlePreset(24000)}>24.000</button><button class:active={maxSpindleRpm===30000} onclick={()=>setSpindlePreset(30000)}>30.000</button></div><p class="status" class:warning={!insideProfile}>{insideProfile?'✓ Rechnerische Werte liegen innerhalb der Maschinenlimits.':'Maschinenlimit reduziert die rechnerischen Werte.'}</p></section>
     </main>
@@ -357,7 +357,7 @@
           {#if displayedChip?.status==='advisory'}
             <p class="body-copy">Idealisierte Spanungsdicke bei ae-Startwert: {n(displayedChip.estimatedMaxChipThicknessMm,4)} mm. Kein tatsächlicher Materialkontakt-Nachweis.</p>
           {/if}
-          <p class="note-line">ae ist eine Eingriffsbreite, nicht zwingend der Spurabstand. Helix-Zustellung pro Umdrehung ist kein gewöhnliches ap. Die Werte werden in 011-D1 nicht automatisch übernommen. Bestehende NC- und Preflight-Prüfungen bleiben maßgeblich.</p>
+          <p class="note-line">ae ist eine Eingriffsbreite, nicht zwingend der Spurabstand. Helix-Zustellung pro Umdrehung ist kein gewöhnliches ap. Die Werte werden nicht automatisch übernommen. Bestehende NC- und Preflight-Prüfungen bleiben maßgeblich.</p>
         {:else}
           <p class="body-copy">{engagementAdvice?.notes[0]??'Für diese Werkzeug- und Operationskombination liegen noch keine Empfehlungen vor.'}</p>
         {/if}
@@ -399,7 +399,7 @@
       </div>
     {/if}
     {#if libraryMessage}<p class="inline-message library-msg">{libraryMessage}</p>{/if}
-    <section class="hint library-hint"><b>001T · Werkzeugtyp</b><p>Ältere Bibliothekswerkzeuge ohne Typ werden einmalig als Schaftfräser migriert. Werkstoffdaten bleiben weiterhin getrennt und gehören zum Rohling.</p></section>
+    <section class="hint library-hint"><b>Werkzeugtyp</b><p>Ältere Bibliothekswerkzeuge ohne Typ werden einmalig als Schaftfräser migriert. Werkstoffdaten bleiben weiterhin getrennt und gehören zum Rohling.</p></section>
   </div>
   {/if}
 </div>

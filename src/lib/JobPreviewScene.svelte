@@ -90,7 +90,7 @@
 
 <div class="backdrop" role="presentation" onclick={(event)=>event.currentTarget===event.target&&onClose()}>
   <div class="dialog" role="dialog" aria-modal="true" aria-label="Gesamtjob Simulation Inspector">
-    <header><div><p class="eyebrow">005C · Job Simulation Inspector</p><h2>Gesamtjob</h2><p class="subtitle">Gezielte Inspektion der bereits materialisierten Preflight-Motions. Read-only, ohne CAM-Neuberechnung.</p></div><div class="actions"><button onclick={resetView}>Ansicht zurücksetzen</button><button class="close" onclick={onClose}>Schließen</button></div></header>
+    <header><div><p class="eyebrow">Job Simulation Inspector</p><h2>Gesamtjob</h2><p class="subtitle">Gezielte Inspektion der bereits materialisierten Preflight-Motions. Read-only, ohne CAM-Neuberechnung.</p></div><div class="actions"><button onclick={resetView}>Ansicht zurücksetzen</button><button class="close" onclick={onClose}>Schließen</button></div></header>
     <div class="simulation-bar" aria-label="Simulationssteuerung">
       <button class="primary" onclick={playing?pauseSimulation:playSimulation} disabled={!scene.motionCount}>{playing?'Pause':'Start'}</button>
       <button onclick={resetSimulation} disabled={!scene.motionCount}>Reset</button>

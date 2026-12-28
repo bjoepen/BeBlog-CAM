@@ -12,7 +12,7 @@
   function numberPatch(id:string,key:'minX'|'maxX'|'minY'|'maxY'|'bottomZ'|'topZ',event:Event){const value=Number((event.currentTarget as HTMLInputElement).value);if(Number.isFinite(value))patch(id,{[key]:value});}
 </script>
 <div class="fixture-panel">
-  <div class="head"><div><strong>Spannmittel · 004R</strong><p>Rechteckige 2.5D-Sperrvolumen im aktuellen WCS. Neue Spannmittel sind zunächst deaktiviert.</p></div><button type="button" onclick={addFixture}>+ Spannmittel</button></div>
+  <div class="head"><div><strong>Spannmittel</strong><p>Rechteckige 2.5D-Sperrvolumen im aktuellen WCS. Neue Spannmittel sind zunächst deaktiviert.</p></div><button type="button" onclick={addFixture}>+ Spannmittel</button></div>
   {#if fixtures.length===0}<p class="empty">Noch keine Spannmittel definiert.</p>{/if}
   {#each fixtures as fixture}
     <div class="fixture">
