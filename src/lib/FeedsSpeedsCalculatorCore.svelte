@@ -3,6 +3,7 @@
   import { get } from 'svelte/store';
   import { advisorToolLibrary, publishAdvisorToolLibrary } from './advisorToolLibrary';
   import { TOOL_LIBRARY_STORAGE_KEY, reloadAdvisorToolLibrary } from './advisorToolLibraryInit';
+  import { assignedToolResolutionMessage, assignedToolSnapshotMatches, resolveAssignedTool, type AssignedToolResolution } from './assignedToolContext';
   import { calculateFeedsSpeeds } from './feedsSpeeds';
   import { recommendCuttingEngagement } from './cuttingEngagementRecommendation';
   import { prepareEngagementTransfer } from './engagementTransfer';
@@ -35,12 +36,24 @@
   export let onApplyToOperation:((transfer:ToolOperationTransfer)=>void)|undefined=undefined;
   export let onEngagementTransfer:((request:{operationId:string;operationSnapshot:string;material:EngagementMaterial;machineRigidity:'light'|'medium'|'rigid';applyAxial:boolean;applyRadial:boolean})=>void)|undefined=undefined;
   export let machineRigidity:'light'|'medium'|'rigid'='light';
+  export let hasUnsavedToolChanges=false;
 
   let activeTab:ToolTab='data';
   let tool:MillingTool=createMillingTool('end-mill','tool-draft');
+  type ToolContextState='pending'|'assigned'|'independent'|'unresolved'|'free';
+  let toolContextState:ToolContextState='pending';
+  const initialToolLibrary=get(advisorToolLibrary);
+  let libraryReady=initialToolLibrary.ready;
+  let libraryRevision=initialToolLibrary.revision;
+  let lastContextKey:string|null|undefined=undefined;
+  let lastContextLibraryRevision=-1;
+  let toolDraftDirty=false;
+  let assignedToolResolution:AssignedToolResolution|null=null;
+  let assignedToolMatchesCalculator=false;
+  let toolContextMessage='';
   let cuttingSpeed=200;
   let maxSpindleRpm=18000, maxFeedMmMin=2000, formulaOpen=false;
-  let library:MillingTool[]=[];
+  let library:MillingTool[]=initialToolLibrary.ready?initialToolLibrary.tools.map(item=>({...item})):[];
   let selectedToolId:string|null=null;
   let libraryMessage='';
   let importInput:HTMLInputElement;
@@ -55,20 +68,21 @@
   $: if($stockMaterial!==appliedMaterial){appliedMaterial=$stockMaterial;cuttingSpeed=materialProfile.cuttingSpeedMMin;transferMessage='';}
   $: effectiveChipLoad=tool.chipLoadMm*materialProfile.chipLoadFactor;
   $: calculationDiameter=tool.kind==='v-bit'?tool.maxDiameterMm:tool.diameterMm;
-  $: valid=[calculationDiameter,cuttingSpeed,tool.flutes,effectiveChipLoad,maxSpindleRpm,maxFeedMmMin].every(v=>Number.isFinite(v)&&v>0);
+  $: valid=isMillingTool(tool)&&[calculationDiameter,cuttingSpeed,tool.flutes,effectiveChipLoad,maxSpindleRpm,maxFeedMmMin].every(v=>Number.isFinite(v)&&v>0);
   $: calculated=valid?calculateFeedsSpeeds({toolDiameterMm:calculationDiameter,cuttingSpeedMMin:cuttingSpeed,flutes:tool.flutes,chipLoadMm:effectiveChipLoad}):null;
   $: recommendedRpm=calculated?Math.min(calculated.spindleRpm,maxSpindleRpm):null;
   $: feedAtRecommendedRpm=recommendedRpm==null?null:recommendedRpm*tool.flutes*effectiveChipLoad;
   $: recommendedFeed=feedAtRecommendedRpm==null?null:Math.min(feedAtRecommendedRpm,maxFeedMmMin);
   $: rpmLimited=!!calculated&&calculated.spindleRpm>maxSpindleRpm;
   $: feedLimited=feedAtRecommendedRpm!=null&&feedAtRecommendedRpm>maxFeedMmMin;
-  $: insideProfile=!rpmLimited&&!feedLimited;
+  $: insideProfile=!!calculated&&!rpmLimited&&!feedLimited;
   $: targetOperationChoice=operationChoices.find(choice=>choice.id===targetOperationId)??null;
-  $: candidateOperation=targetOperation?({...targetOperation,tool:{...targetOperation.tool,id:selectedToolId??'tool-calculator',name:tool.name.trim()||millingToolLabels[tool.kind],diameterMm:calculationDiameter,kind:tool.kind}} as CamOperation):null;
+  $: calculatorContextReady=!targetOperation||toolContextState==='assigned'||toolContextState==='independent';
+  $: candidateOperation=targetOperation&&calculatorContextReady?({...targetOperation,tool:{...targetOperation.tool,id:selectedToolId??'tool-calculator',name:tool.name.trim()||millingToolLabels[tool.kind],diameterMm:calculationDiameter,kind:tool.kind}} as CamOperation):null;
   $: toolCompatibility=candidateOperation?validateToolCompatibility(candidateOperation):null;
   $: toolTransferBlocked=toolCompatibility?.level==='fail';
   // Advisory-only. The actual ae is not inferred from lane spacing or toolpath preview.
-  $: engagementAdvice=targetOperation?recommendCuttingEngagement({
+  $: engagementAdvice=targetOperation&&calculatorContextReady&&isMillingTool(tool)?recommendCuttingEngagement({
     material:$stockMaterial,
     toolKind:tool.kind,
     diameterMm:calculationDiameter,
@@ -77,7 +91,7 @@
     machineRigidity
   }):null;
   $: helixDepth=targetOperation?.kind==='pocket'&&targetOperation.entry==='helix';
-  $: geometryMatches=!!targetOperation&&targetOperation.tool.kind==='end-mill'&&tool.kind==='end-mill'&&Math.abs(targetOperation.tool.diameterMm-calculationDiameter)<1e-9&&Math.abs((targetOperation.tool.cuttingLengthMm??0)-tool.cuttingLengthMm)<1e-9;
+  $: geometryMatches=!!targetOperation&&calculatorContextReady&&targetOperation.tool.kind==='end-mill'&&tool.kind==='end-mill'&&Math.abs(targetOperation.tool.diameterMm-calculationDiameter)<1e-9&&Math.abs((targetOperation.tool.cuttingLengthMm??0)-tool.cuttingLengthMm)<1e-9;
   $: axialAllowed=!!targetOperation&&!helixDepth;
   $: radialAllowed=targetOperation?.kind==='facing'||targetOperation?.kind==='pocket'||targetOperation?.kind==='z-level-roughing'||targetOperation?.kind==='3d-roughing';
   // Each affirmative checkbox selection is bound to the exact reviewed operation
@@ -110,13 +124,41 @@
     // The Advisor store is canonical within the running app. In particular, do
     // not reload older disk data after a storage write failed in this session.
     // A failed startup read stays blocked; opening the editor cannot bypass it.
-    const snapshot=get(advisorToolLibrary);
-    if(snapshot.ready){
-      library=snapshot.tools.map(item=>({...item}));
-    }else{
-      libraryMessage='Werkzeugbibliothek nicht verfügbar oder ungültig. Keine Advisor-Freigabe.';
-    }
+    const unsubscribe=advisorToolLibrary.subscribe(snapshot=>{
+      libraryReady=snapshot.ready;
+      library=snapshot.ready?snapshot.tools.map(item=>({...item})):[];
+      libraryRevision=snapshot.revision;
+      if(!snapshot.ready)libraryMessage='Werkzeugbibliothek nicht verfügbar oder ungültig. Zugewiesene Werkzeuge können nicht aufgelöst werden.';
+    });
+    return unsubscribe;
   });
+
+  $: {
+    const contextKey=targetOperation?`${targetOperation.id}:${JSON.stringify(targetOperation.tool)}`:null;
+    if(contextKey!==lastContextKey||libraryRevision!==lastContextLibraryRevision){
+      lastContextKey=contextKey;
+      lastContextLibraryRevision=libraryRevision;
+      if(!targetOperation){
+        if(toolContextState==='pending'||toolContextState==='assigned'||toolContextState==='unresolved')toolContextState='free';
+      }else if(toolContextState!=='independent'){
+        // A user-selected or edited calculator tool stays independent across target
+        // changes and library notifications. Only explicit reload returns to follow mode.
+        const resolution=resolveAssignedTool(targetOperation.tool,library,libraryReady);
+        if(resolution.status==='resolved'){
+          tool={...resolution.tool};selectedToolId=resolution.tool.id;toolContextState='assigned';toolDraftDirty=false;hasUnsavedToolChanges=false;transferMessage='';
+        }else{
+          toolContextState='unresolved';
+        }
+      }
+    }
+  }
+  $: assignedToolResolution=targetOperation?resolveAssignedTool(targetOperation.tool,library,libraryReady):null;
+  $: assignedToolMatchesCalculator=!!targetOperation&&isMillingTool(tool)&&!toolDraftDirty&&assignedToolSnapshotMatches(targetOperation.tool,tool);
+  $: toolContextMessage=!targetOperation?'':!calculatorContextReady
+    ?assignedToolResolution?.status==='unavailable'?assignedToolResolutionMessage(assignedToolResolution.reason):'Das zugewiesene Werkzeug ist noch nicht verfügbar.'
+    :toolContextState==='assigned'&&assignedToolMatchesCalculator?'Zugewiesenes Werkzeug geladen.'
+    :assignedToolMatchesCalculator?'Rechenwerkzeug entspricht dem gespeicherten Zuweisungssnapshot.'
+    :'Rechenwerkzeug weicht vom zugewiesenen Werkzeug ab.';
 
   function persist(next:MillingTool[]):boolean{
     // An external storage change or failed startup read invalidates the
@@ -148,9 +190,10 @@
     const previousName=tool.name;
     const next=createMillingTool(kind,tool.id);
     tool={...next,name:selectedToolId?previousName:next.name};
+    toolContextState=targetOperation?'independent':'free';toolDraftDirty=true;hasUnsavedToolChanges=true;
     transferMessage='';libraryMessage='';
   }
-  function patchTool(patch:Partial<MillingTool>){tool={...tool,...patch} as MillingTool;transferMessage=''}
+  function patchTool(patch:Partial<MillingTool>){tool={...tool,...patch} as MillingTool;if(toolContextState==='assigned')toolContextState='independent';if(toolContextState!=='unresolved'&&toolContextState!=='pending'){toolDraftDirty=true;hasUnsavedToolChanges=true;}transferMessage=''}
   function numberValue(event:Event){return Number((event.currentTarget as HTMLInputElement).value)}
   function setNumber(field:string,event:Event){
     const value=numberValue(event);if(!Number.isFinite(value))return;
@@ -163,17 +206,26 @@
     const saved={...tool,id,name:tool.name.trim()||millingToolLabels[tool.kind]} as MillingTool;
     const exists=library.some(item=>item.id===id);
     const savedToDisk=persist(exists?library.map(item=>item.id===id?saved:item):[...library,saved]);
-    tool=saved;selectedToolId=id;
+    tool=saved;selectedToolId=id;toolDraftDirty=!savedToDisk;hasUnsavedToolChanges=!savedToDisk;
     if(savedToDisk)libraryMessage=exists?'Werkzeug aktualisiert.':'Werkzeug gespeichert.';
     transferMessage='';
   }
-  function loadTool(saved:MillingTool){tool={...saved} as MillingTool;selectedToolId=saved.id;libraryMessage=`${saved.name} in Werkzeugdaten geladen.`;transferMessage='';activeTab='data'}
-  function editTool(saved:MillingTool){loadTool(saved);libraryMessage='Werkzeug zum Bearbeiten geladen.'}
-  function deleteTool(id:string){const savedToDisk=persist(library.filter(item=>item.id!==id));if(selectedToolId===id){selectedToolId=null;tool=createMillingTool('end-mill','tool-draft')}if(savedToDisk)libraryMessage='Werkzeug entfernt.';transferMessage=''}
-  function newTool(){selectedToolId=null;tool=createMillingTool('end-mill','tool-draft');activeTab='data';libraryMessage='';transferMessage=''}
+  function loadTool(saved:MillingTool):boolean{if(toolDraftDirty&&!window.confirm('Ungespeicherte Werkzeugänderungen verwerfen und dieses Rechenwerkzeug laden?'))return false;tool={...saved} as MillingTool;selectedToolId=saved.id;toolDraftDirty=false;hasUnsavedToolChanges=false;toolContextState=targetOperation?(assignedToolSnapshotMatches(targetOperation.tool,saved)?'assigned':'independent'):'free';libraryMessage=`${saved.name} in Werkzeugdaten geladen.`;transferMessage='';activeTab='data';return true}
+  function editTool(saved:MillingTool){if(loadTool(saved))libraryMessage='Werkzeug zum Bearbeiten geladen.'}
+  function deleteTool(id:string){const deletingDirtySelection=selectedToolId===id&&toolDraftDirty;const savedToDisk=persist(library.filter(item=>item.id!==id));if(selectedToolId===id){selectedToolId=null;if(deletingDirtySelection){toolContextState=targetOperation?'independent':'free';toolDraftDirty=true;hasUnsavedToolChanges=true}else{toolDraftDirty=false;hasUnsavedToolChanges=false;if(targetOperation?.tool.id===id)toolContextState='unresolved';else toolContextState=targetOperation?'independent':'free'}}if(savedToDisk)libraryMessage='Werkzeug entfernt.';transferMessage=''}
+  function newTool(){if(toolDraftDirty&&!window.confirm('Ungespeicherte Werkzeugänderungen verwerfen und ein neues Rechenwerkzeug anlegen?'))return;selectedToolId=null;tool=createMillingTool('end-mill','tool-draft');toolContextState=targetOperation?'independent':'free';toolDraftDirty=false;hasUnsavedToolChanges=false;activeTab='data';libraryMessage='';transferMessage=''}
+  function loadAssignedTool(){
+    if(!targetOperation)return;
+    if(toolDraftDirty&&!window.confirm('Ungespeicherte Werkzeugänderungen verwerfen und das zugewiesene Werkzeug laden?'))return;
+    const resolution=resolveAssignedTool(targetOperation.tool,library,libraryReady);
+    if(resolution.status!=='resolved'){toolContextState='unresolved';libraryMessage=assignedToolResolutionMessage(resolution.reason);return;}
+    tool={...resolution.tool};selectedToolId=resolution.tool.id;toolContextState='assigned';toolDraftDirty=false;hasUnsavedToolChanges=false;transferMessage='';libraryMessage='';activeTab='data';
+  }
   function reloadLibrary(){
     // Explicit confirmation: replacing the editor snapshot discards its draft.
     if(!window.confirm('Werkzeugbibliothek neu laden? Ungespeicherte Werkzeugänderungen werden verworfen.'))return;
+    toolContextState=targetOperation?'pending':'free';
+    toolDraftDirty=false;hasUnsavedToolChanges=false;
     const ok=reloadAdvisorToolLibrary(localStorage);
     const snapshot=get(advisorToolLibrary);
     library=ok&&snapshot.ready?snapshot.tools.map(item=>({...item})):[];
@@ -181,6 +233,7 @@
     tool=createMillingTool('end-mill','tool-draft');
     transferMessage='';
     applyAxial=false;applyRadial=false;reviewedContext=null;
+    if(targetOperation){const resolution=resolveAssignedTool(targetOperation.tool,library,ok&&snapshot.ready);if(resolution.status==='resolved'){tool={...resolution.tool};selectedToolId=resolution.tool.id;toolContextState='assigned'}else toolContextState='unresolved'}
     libraryMessage=ok&&snapshot.ready?'Werkzeugbibliothek neu geladen. Ungespeicherte Änderungen wurden verworfen.':
       'Neuladen fehlgeschlagen: Bibliothek ungültig oder nicht lesbar. Advisor bleibt gesperrt; gespeicherte Daten wurden nicht verändert.';
   }
@@ -228,7 +281,7 @@
     applyAxial=false;applyRadial=false;reviewedContext=null;
   }
   function applyToOperation(){
-    if(!onApplyToOperation||!targetOperationId||toolTransferBlocked||recommendedRpm==null||recommendedFeed==null||!(calculationDiameter>0))return;
+    if(!onApplyToOperation||!targetOperationId||!calculatorContextReady||!valid||toolTransferBlocked||recommendedRpm==null||recommendedFeed==null||!(calculationDiameter>0))return;
     onApplyToOperation({operationId:targetOperationId,toolId:selectedToolId??'tool-calculator',toolName:tool.name.trim()||millingToolLabels[tool.kind],toolKind:tool.kind,diameterMm:calculationDiameter,feedMmMin:Math.round(recommendedFeed),spindleRpm:Math.round(recommendedRpm),cuttingLengthMm:tool.kind==='end-mill'||tool.kind==='ball-nose'||tool.kind==='fiber-cutter'||tool.kind==='drill'?tool.cuttingLengthMm:(tool.kind==='face-mill'?tool.maxDepthOfCutMm:tool.stickoutMm),stickoutMm:tool.stickoutMm,shaftDiameterMm:tool.kind==='end-mill'||tool.kind==='ball-nose'||tool.kind==='fiber-cutter'||tool.kind==='drill'?tool.shaftDiameterMm:calculationDiameter,holderDiameterMm:tool.holderDiameterMm});
     transferMessage=`Übernommen in ${targetOperationChoice?.label??activeOperationName}: ${millingToolLabels[tool.kind]} · ${materialProfile.label} · Ø ${n(calculationDiameter,2)} mm · ${n(Math.round(recommendedRpm))} 1/min · ${n(Math.round(recommendedFeed))} mm/min.`;
   }
@@ -247,15 +300,24 @@
       <b>Schnittdaten für Bearbeitung</b>
       <span>{targetOperationChoice?.summary??'Zielbearbeitung wählen'}</span>
       {#if targetOperation}<span><strong>Aktuell zugewiesen:</strong> {targetOperation.tool.name} · Ø {n(targetOperation.tool.diameterMm,2)} mm · {targetOperation.feedMmMin} mm/min · {targetOperation.spindleRpm} 1/min</span>{/if}
+      {#if targetOperation}<span class:note-line={toolContextState==='unresolved'} role="status">{toolContextMessage}</span>{/if}
       {#if toolCompatibility}<span class="compatibility" class:compat-pass={toolCompatibility.level==='pass'} class:compat-warn={toolCompatibility.level==='warn'} class:compat-fail={toolCompatibility.level==='fail'}><strong>{toolCompatibility.level.toUpperCase()} · {toolCompatibility.title}:</strong> {toolCompatibility.detail}</span>{/if}
     </div>
+    {#if targetOperation&&calculatorContextReady&&!assignedToolMatchesCalculator&&assignedToolResolution?.status==='resolved'}<button class="quiet" onclick={loadAssignedTool}>Zugewiesenes Werkzeug laden</button>{/if}
     <select value={targetOperationId??''} onchange={chooseTargetOperation} aria-label="Zielbearbeitung für Werkzeug und Schnittdaten">
       {#each operationChoices as choice}<option value={choice.id}>{choice.label} · {choice.name}</option>{/each}
     </select>
   </section>
   {/if}
 
-  {#if activeTab==='data'}
+  {#if !calculatorContextReady&&targetOperation&&activeTab!=='library'}
+  <section class="context-unavailable" role="status">
+    <h3>Kein Rechenwerkzeug geladen</h3>
+    <p>{toolContextMessage}</p>
+    <p>Es werden keine Schnittdaten oder Empfehlungen mit Ersatzdaten berechnet.</p>
+    <div class="placement-grid two"><button class="quiet" onclick={()=>activeTab='library'}>Werkzeugbibliothek öffnen</button><button class="primary-action" onclick={newTool}>Neues unabhängiges Rechenwerkzeug</button></div>
+  </section>
+  {:else if activeTab==='data'}
   <div class="content-grid">
     <main class="main-column">
       <header class="page-title"><span class="cutter">▥</span><div><h1>Werkzeugdaten</h1><p>Erst den Fräsertyp wählen, dann nur die dafür relevanten technischen Daten erfassen.</p></div></header>
@@ -314,7 +376,7 @@
     </main>
 
     <aside class="side-column">
-      <section class="results"><div class="result-head"><b>AKTUELLER RECHENSTAND</b><span class:warning={!insideProfile}>{insideProfile?'✓ Im Maschinenprofil':'↘ Maschinenlimit aktiv'}</span></div><div class="result-values"><div><p>Drehzahl (n)</p><strong>{n(recommendedRpm)} <small>1/min</small></strong></div><div><p>Vorschub (vf)</p><strong>{n(recommendedFeed)} <small>mm/min</small></strong></div></div></section>
+      <section class="results"><div class="result-head"><b>AKTUELLER RECHENSTAND</b><span class:warning={!valid||!insideProfile}>{!valid?'Keine gültige Berechnung':insideProfile?'✓ Im Maschinenprofil':'↘ Maschinenlimit aktiv'}</span></div><div class="result-values"><div><p>Drehzahl (n)</p><strong>{n(recommendedRpm)} <small>1/min</small></strong></div><div><p>Vorschub (vf)</p><strong>{n(recommendedFeed)} <small>mm/min</small></strong></div></div></section>
       <section class="card"><h3>Aktiver Fräsertyp</h3><div class="kv"><span>Typ</span><b>{millingToolLabels[tool.kind]}</b></div><p class="body-copy">{millingToolDescriptions[tool.kind]}</p></section>
       <section class="card"><h3>Werkstoffkontext</h3><div class="kv"><span>Rohling</span><b>{materialProfile.label}</b></div><div class="kv"><span>vc Startprofil</span><b>{n(materialProfile.cuttingSpeedMMin)} m/min</b></div><div class="kv"><span>fz-Faktor</span><b>{n(materialProfile.chipLoadFactor,2)}</b></div></section>
       <section class="card"><h3>Nächster Schritt</h3><p class="body-copy">Werkzeug speichern oder zu <b>Drehzahl &amp; Vorschub</b> wechseln. Dort werden Fräser, Werkstoff und Maschinenlimits zusammengeführt.</p><button class="wide-button" onclick={()=>activeTab='calculator'}>Drehzahl &amp; Vorschub öffnen →</button></section>
@@ -331,11 +393,11 @@
         <section class="field-card"><div class="field-block"><b>Zahnvorschub Werkzeug (fz)</b><span class="input-line"><input class="numeric-input" type="number" min=".001" step=".005" value={tool.chipLoadMm} oninput={e=>setNumber('chipLoadMm',e)}/><em>mm</em></span><small>Wirksam für {materialProfile.label}: {n(effectiveChipLoad,3)} mm/Z.</small></div></section>
       </div>
       {#if tool.kind==='v-bit'}<p class="note-line">Beim V-Fräser erfolgt die Schnittdatenrechnung mit dem maximalen Werkzeugdurchmesser. Eine tiefenabhängige wirksame Schneidenbreite folgt erst mit einer V-Carve-Strategie.</p>{/if}
-      <section class="hero-result"><div><span>Rechnerisch</span><strong>{n(calculated?.spindleRpm)} <small>1/min</small></strong><small>{n(calculated?.feedMmMin)} mm/min</small></div><div class="arrow">→</div><div><span>Für Maschinenprofil</span><strong>{n(recommendedRpm)} <small>1/min</small></strong><small>{n(recommendedFeed)} mm/min</small></div></section>
-      <section class="card machine-wide"><h3>Maschinenprofil <small>(optional, aber sichtbar)</small></h3><div class="machine-fields"><label>Max. Drehzahl <span class="mini-input"><input class="machine-input" type="number" min="1" step="500" bind:value={maxSpindleRpm}/><em>1/min</em></span></label><label>Max. Vorschub (XY) <span class="mini-input"><input class="machine-input" type="number" min="1" step="100" bind:value={maxFeedMmMin}/><em>mm/min</em></span></label></div><div class="presets"><button class:active={maxSpindleRpm===12000} onclick={()=>setSpindlePreset(12000)}>12.000</button><button class:active={maxSpindleRpm===18000} onclick={()=>setSpindlePreset(18000)}>18.000</button><button class:active={maxSpindleRpm===24000} onclick={()=>setSpindlePreset(24000)}>24.000</button><button class:active={maxSpindleRpm===30000} onclick={()=>setSpindlePreset(30000)}>30.000</button></div><p class="status" class:warning={!insideProfile}>{insideProfile?'✓ Rechnerische Werte liegen innerhalb der Maschinenlimits.':'Maschinenlimit reduziert die rechnerischen Werte.'}</p></section>
+      {#if valid&&calculated}<section class="hero-result"><div><span>Rechnerisch</span><strong>{n(calculated.spindleRpm)} <small>1/min</small></strong><small>{n(calculated.feedMmMin)} mm/min</small></div><div class="arrow">→</div><div><span>Für Maschinenprofil</span><strong>{n(recommendedRpm)} <small>1/min</small></strong><small>{n(recommendedFeed)} mm/min</small></div></section>{:else}<p class="note-line" role="status">Keine gültige Schnittdatenberechnung. Werkzeugdaten und Eingaben prüfen.</p>{/if}
+      <section class="card machine-wide"><h3>Maschinenprofil <small>(optional, aber sichtbar)</small></h3><div class="machine-fields"><label>Max. Drehzahl <span class="mini-input"><input class="machine-input" type="number" min="1" step="500" bind:value={maxSpindleRpm}/><em>1/min</em></span></label><label>Max. Vorschub (XY) <span class="mini-input"><input class="machine-input" type="number" min="1" step="100" bind:value={maxFeedMmMin}/><em>mm/min</em></span></label></div><div class="presets"><button class:active={maxSpindleRpm===12000} onclick={()=>setSpindlePreset(12000)}>12.000</button><button class:active={maxSpindleRpm===18000} onclick={()=>setSpindlePreset(18000)}>18.000</button><button class:active={maxSpindleRpm===24000} onclick={()=>setSpindlePreset(24000)}>24.000</button><button class:active={maxSpindleRpm===30000} onclick={()=>setSpindlePreset(30000)}>30.000</button></div><p class="status" class:warning={!valid||!insideProfile}>{!valid?'Werkzeugdaten oder Eingaben prüfen.':insideProfile?'✓ Rechnerische Werte liegen innerhalb der Maschinenlimits.':'Maschinenlimit reduziert die rechnerischen Werte.'}</p></section>
     </main>
     <aside class="side-column">
-      <section class="results"><div class="result-head"><b>EMPFOHLENE EINSTELLUNGEN</b><span class:warning={!insideProfile}>{insideProfile?'✓ Im Maschinenprofil':'↘ Maschinenlimit aktiv'}</span></div><div class="result-values"><div><p>Drehzahl</p><strong>{n(recommendedRpm)} <small>1/min</small></strong></div><div><p>Vorschub</p><strong>{n(recommendedFeed)} <small>mm/min</small></strong></div></div></section>
+      <section class="results"><div class="result-head"><b>EMPFOHLENE EINSTELLUNGEN</b><span class:warning={!valid||!insideProfile}>{!valid?'Keine gültige Berechnung':insideProfile?'✓ Im Maschinenprofil':'↘ Maschinenlimit aktiv'}</span></div><div class="result-values"><div><p>Drehzahl</p><strong>{n(recommendedRpm)} <small>1/min</small></strong></div><div><p>Vorschub</p><strong>{n(recommendedFeed)} <small>mm/min</small></strong></div></div></section>
       <section class="card" aria-label="Bearbeitungsempfehlung">
         <h3>Radiale und axiale Zustellung · Orientierung</h3>
         <label>Maschinensteifigkeit (manuelle Einschätzung)
@@ -376,7 +438,7 @@
           <button class="primary-action apply-button" disabled={!geometryMatches||transferPreview?.status!=='ready'} onclick={transferEngagement}>Ausgewählte Zustellungen übernehmen</button>
         </section>
       {/if}
-      <section class="card"><h3>Aktives Werkzeug</h3><div class="kv"><span>Typ</span><b>{millingToolLabels[tool.kind]}</b></div><div class="kv"><span>Name</span><b>{tool.name}</b></div><div class="kv"><span>Rechen-Ø</span><b>{n(calculationDiameter,2)} mm</b></div><div class="kv"><span>Schneiden</span><b>{tool.flutes}</b></div><div class="kv"><span>fz Werkzeug</span><b>{n(tool.chipLoadMm,3)} mm</b></div><div class="kv"><span>fz wirksam</span><b>{n(effectiveChipLoad,3)} mm</b></div></section>
+      <section class="card"><h3>Rechenwerkzeug</h3><div class="kv"><span>Typ</span><b>{millingToolLabels[tool.kind]}</b></div><div class="kv"><span>Name</span><b>{tool.name}</b></div><div class="kv"><span>Rechen-Ø</span><b>{n(calculationDiameter,2)} mm</b></div><div class="kv"><span>Schneiden</span><b>{tool.flutes}</b></div><div class="kv"><span>fz Werkzeug</span><b>{n(tool.chipLoadMm,3)} mm</b></div><div class="kv"><span>fz wirksam</span><b>{n(effectiveChipLoad,3)} mm</b></div></section>
       {#if targetOperationId&&onApplyToOperation}<section class="apply-card"><div><h3>{targetOperationChoice?`In ${targetOperationChoice.label} übernehmen`:'Bearbeitung wählen'}</h3><p>Ziel: <b>{targetOperationChoice?.name??activeOperationName}</b></p><p>Übernommen werden Werkzeugname, Fräsertyp, Rechen-Ø sowie die aus <b>{materialProfile.label}</b> berechnete Drehzahl und der Vorschub. Eintauchvorschub, Zustellung und weitere CAM-Parameter bleiben bewusst Eigentum der Bearbeitung.</p>{#if toolCompatibility}<p class="compatibility" class:compat-pass={toolCompatibility.level==='pass'} class:compat-warn={toolCompatibility.level==='warn'} class:compat-fail={toolCompatibility.level==='fail'}><strong>{toolCompatibility.level.toUpperCase()}:</strong> {toolCompatibility.detail}</p>{/if}</div><button class="primary-action apply-button" disabled={toolTransferBlocked||recommendedRpm==null||recommendedFeed==null} onclick={applyToOperation}>Werkzeug &amp; Schnittdaten übernehmen</button>{#if transferMessage}<p class="transfer-message">✓ {transferMessage}</p>{/if}</section>{/if}
       <section class="card"><h3>Werkstoff des Rohlings</h3><div class="material-grid">{#each materialKinds as material}<button class:active={$stockMaterial===material} aria-pressed={$stockMaterial===material} onclick={()=>chooseMaterial(material)}>{materialProfiles[material].shortLabel}</button>{/each}</div><div class="material-summary"><b>{materialProfile.label}</b><span>vc {n(materialProfile.cuttingSpeedMMin)} m/min · fz-Faktor {n(materialProfile.chipLoadFactor,2)}</span></div></section>
     </aside>
@@ -406,6 +468,7 @@
 
 <style>.compatibility{display:block;margin-top:5px;font-size:.7rem;line-height:1.35}.compat-pass{color:#2f6b4d}.compat-warn{color:#8a641f}.compat-fail{color:#9a3e35}.operation-target .compatibility strong{font-size:inherit}
 .operation-target{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:12px 0 18px;padding:11px 13px;border:1px solid #deded8;border-radius:8px;background:#f7f7f4}.operation-target div{display:grid;gap:3px}.operation-target b{font-size:.76rem;color:#424a46}.operation-target span{font-size:.7rem;color:#747a76}.operation-target select{min-width:240px;max-width:48%;border:1px solid #d3d5d0;border-radius:7px;background:#fff;padding:7px 9px;color:#424a46}
+.context-unavailable{width:min(760px,100%);box-sizing:border-box;margin:22px auto;padding:18px;border:1px solid #dfe1dc;border-radius:11px;background:#fff}.context-unavailable h3{margin:0 0 8px}.context-unavailable p{color:#59605c;line-height:1.45}
 
 :global(.workspace:has(.tools-page)){grid-template-columns:minmax(0,1fr)!important;min-width:0!important}
 :global(.workspace:has(.tools-page)>.viewport){display:none!important}
