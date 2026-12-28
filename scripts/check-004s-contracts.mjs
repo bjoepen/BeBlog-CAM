@@ -21,7 +21,7 @@ const checks=[
   ['invalid envelope data fails instead of guessing',machine.includes('benötigt endliche Maschinenlimits')&&machine.includes('positive X/Y/Z-Ausdehnung')],
   ['machine setup is explicit and optional',app.includes('machineEnvelopeEnabled=false')&&app.includes('MachineSetupPanel')&&setup.includes('Sicherheitsrelevant')],
   ['job preflight consumes machine envelope and WCS machine origin',preflight.includes('machineEnvelope?:MachineEnvelope|null')&&preflight.includes('validateMachineEnvelope({toolpath:canonicalToolpath')&&preflight.includes('machineEnvelope:JobPreflightMachineEnvelope')],
-  ['preflight panel exposes visible 004S PASS WARN FAIL status',panel.includes('004S Maschinenraum')&&panel.includes('op.machineEnvelope.level')],
+  ['preflight panel exposes visible machine envelope PASS WARN FAIL status',panel.includes('Maschinenraum · {op.machineEnvelope.level.toUpperCase()}')&&panel.includes('op.machineEnvelope.level')],
   ['NC export reuses machine-aware preflight',job.includes('machineEnvelope?:MachineEnvelope|null')&&job.includes('preflight=validateJob(args)')&&jobPanel.includes('machineEnvelope,machineWcsOrigin')],
   ['package exposes local-first 004S gate',pkg.includes('"check:004s": "node scripts/check-004s-contracts.mjs"')],
 ];

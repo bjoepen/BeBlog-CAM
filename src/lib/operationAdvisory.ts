@@ -6,6 +6,7 @@ import type { OperationKind, PocketEntry } from './types';
 
 export type AdvisoryMachineRigidity = 'light' | 'medium' | 'rigid';
 export type AdvisoryParameter = 'stepDownMm' | 'stepoverPercent';
+export type AdvisoryDeviation = 'below' | 'above';
 export type OperationAdvisoryContext = {
   operationKind: OperationKind;
   material: MaterialKind | null;
@@ -28,6 +29,7 @@ export type OperationAdvisoryContext = {
 export type OperationAdvisoryHint = {
   id: 'pocket-axial-stepdown-outside-range' | 'pocket-radial-stepover-outside-range';
   parameter: AdvisoryParameter;
+  deviation: AdvisoryDeviation;
   text: string;
   referenceRange: { minMm: number; maxMm: number; unit: 'mm' };
 };
@@ -39,6 +41,11 @@ const machineRigidities: AdvisoryMachineRigidity[] = ['light', 'medium', 'rigid'
 
 function outsideRange(value: number, range: { minMm: number; maxMm: number }): boolean {
   return assessAdvisoryRange(value, range).level === 'warn';
+}
+
+function rangeDeviation(value: number, range: { minMm: number; maxMm: number }): AdvisoryDeviation | null {
+  if (!outsideRange(value, range)) return null;
+  return value < range.minMm ? 'below' : 'above';
 }
 
 type DecimalParts = { coefficient: bigint; exponent: number };
@@ -71,12 +78,13 @@ function compareDecimalProducts(leftA: number, leftB: number, rightA: number, ri
   return scaledLeft < scaledRight ? -1 : scaledLeft > scaledRight ? 1 : 0;
 }
 
-function outsideRadialRange(stepoverPercent: number, diameterMm: number,
-  range: { minMm: number; maxMm: number }): boolean {
+function radialDeviation(stepoverPercent: number, diameterMm: number,
+  range: { minMm: number; maxMm: number }): AdvisoryDeviation | null {
   // Compare exact decimal inputs as products so e.g. 3 mm × 9.8% equals
   // 0.294 mm without introducing a domain tolerance for binary float noise.
-  return compareDecimalProducts(diameterMm, stepoverPercent, range.minMm, 100) < 0 ||
-    compareDecimalProducts(diameterMm, stepoverPercent, range.maxMm, 100) > 0;
+  if (compareDecimalProducts(diameterMm, stepoverPercent, range.minMm, 100) < 0) return 'below';
+  if (compareDecimalProducts(diameterMm, stepoverPercent, range.maxMm, 100) > 0) return 'above';
+  return null;
 }
 
 /**
@@ -105,12 +113,13 @@ export function evaluateOperationAdvisory(context: OperationAdvisoryContext): Op
   // Helix stepDownMm is mm/revolution, not the ordinary axial pass depth used
   // by the existing engagement range. Other or unknown entry semantics stay
   // unassessed instead of being assigned a meaning by the Advisor.
-  if ((parameters.entry === 'plunge' || parameters.entry === 'ramp') &&
-      positiveFinite(parameters.stepDownMm) && axial &&
-      outsideRange(parameters.stepDownMm, axial)) {
+  const axialDeviation = axial && positiveFinite(parameters.stepDownMm)
+    ? rangeDeviation(parameters.stepDownMm, axial) : null;
+  if ((parameters.entry === 'plunge' || parameters.entry === 'ramp') && axial && axialDeviation) {
     hints.push({
       id: 'pocket-axial-stepdown-outside-range',
       parameter: 'stepDownMm',
+      deviation: axialDeviation,
       text: `Axiale Zustellung liegt außerhalb des heuristischen Richtbereichs (${axial.minMm.toFixed(3)}–${axial.maxMm.toFixed(3)} mm). Manuelle Prüfung empfohlen.`,
       referenceRange: { minMm: axial.minMm, maxMm: axial.maxMm, unit: 'mm' }
     });
@@ -119,10 +128,12 @@ export function evaluateOperationAdvisory(context: OperationAdvisoryContext): Op
   const radial = recommendation.radial;
   const stepoverPercent = parameters.stepoverPercent;
   if (positiveFinite(stepoverPercent) && stepoverPercent <= 100 && radial) {
-    if (outsideRadialRange(stepoverPercent, tool.diameterMm, radial)) {
+    const deviation = radialDeviation(stepoverPercent, tool.diameterMm, radial);
+    if (deviation) {
       hints.push({
         id: 'pocket-radial-stepover-outside-range',
         parameter: 'stepoverPercent',
+        deviation,
         text: `Spurabstand liegt außerhalb des heuristischen ae-Vergleichsbereichs (${radial.minMm.toFixed(3)}–${radial.maxMm.toFixed(3)} mm). ae ist nicht zwingend gleich dem Spurabstand; manuelle Prüfung empfohlen.`,
         referenceRange: { minMm: radial.minMm, maxMm: radial.maxMm, unit: 'mm' }
       });

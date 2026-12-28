@@ -50,7 +50,7 @@
 {:else}
   <div class="release fail"><strong>FAIL</strong><span>Taschen-G-Code wird nur erzeugt, wenn Geometrie und gewählte Räumstrategie freigabefähig sind.</span></div>{#each result.errors as error}<p class="error-line"><strong>FAIL</strong> {error}</p>{/each}{#each result.warnings as warning}<p class="warning"><strong>Hinweis:</strong> {warning}</p>{/each}
 {/if}
-<p class="note"><strong>001Z-A:</strong> Senkrechter Einstieg, lineare Rampe und Helix werden als kanonische Taschenbewegung geführt; räumliche Einstiege bleiben in G-Code und 2.5D-Kontrolle sichtbar.</p>
+<p class="note">Senkrechter Einstieg, lineare Rampe und Helix werden als kanonische Taschenbewegung geführt; räumliche Einstiege bleiben in G-Code und 2.5D-Kontrolle sichtbar.</p>
 {/if}
 
 <style>

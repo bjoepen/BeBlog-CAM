@@ -20,7 +20,7 @@
     <strong>{profile.label}</strong>
     <span>Startprofil: vc {profile.cuttingSpeedMMin} m/min · fz-Faktor {profile.chipLoadFactor.toLocaleString('de-DE',{maximumFractionDigits:2})}</span>
   </div>
-  <p class="note">{profile.note} 001S verwendet diese Werte als nachvollziehbaren Rechenstart. Eine Bearbeitung wird erst durch „Werkzeug &amp; Schnittdaten übernehmen“ geändert.</p>
+  <p class="note">{profile.note} Diese Werte dienen als nachvollziehbarer Rechenstart. Eine Bearbeitung wird erst durch „Werkzeug &amp; Schnittdaten übernehmen“ geändert.</p>
 </section>
 
 <style>
